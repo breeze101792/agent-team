@@ -119,7 +119,8 @@ then re-run the link and **restart** the affected tool for changes to load —
 config is read once at startup.
 
 The shared skills (`staffing`, `private-search`, `project-design`,
-`review-feature`, `webapp-design`) live only under `skills/<group>/`. They are
+`review-feature`, `webapp-design`, `ascii-diagram`) live only under
+`skills/<group>/`. They are
 tool-neutral, so one copy serves all three; edit it once and re-link.
 
 `SKILL-LIST.md` at the repo root indexes every skill and command in this repo,

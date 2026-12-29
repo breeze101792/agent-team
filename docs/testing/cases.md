@@ -104,14 +104,14 @@ asserts the file is absent; a single fake `ollama` call is recorded as
 | T-0070 | REQ-TEST-004 | fresh `home` | `setup link` | exit 0; `~/.config/opencode/{AGENTS.md,agents,skills,commands,plugins}` links + `opencode.jsonc`; `home/.claude`, `home/.codex` absent |
 | T-0071 | REQ-TEST-004 | fresh `home` | `setup link claude,codex --host fixture` | claude and codex trees exist; `home/.config/opencode` absent |
 | T-0072 | REQ-TEST-004 | as T-0070 | harness `readlink` on each link under `home/.config/opencode` | every link resolves into `<sb>/repo`, never the real repo |
-| T-0073 | REQ-TEST-004 | fresh `home` | `setup link` | `home/.config/opencode/skills` has 5 links, one per shared skill, flat |
-| T-0074 | REQ-TEST-004 | fresh `home` | `setup link codex` | `home/.agents/skills` has 10 links: 5 shared + `design docs hire implement testarch` |
+| T-0073 | REQ-TEST-004 | fresh `home` | `setup link` | `home/.config/opencode/skills` has 6 links, one per shared skill, flat |
+| T-0074 | REQ-TEST-004 | fresh `home` | `setup link codex` | `home/.agents/skills` has 11 links: 6 shared + `design docs hire implement testarch` |
 | T-0075 | REQ-TEST-008 | after T-0070; snapshot | `setup link` | exit 0, `assert_unchanged` |
 | T-0076 | REQ-TEST-011 | symlink `home/.config/opencode/AGENTS.md` → `/tmp/elsewhere` | `setup link` | replaced with link to repo, no `.bak` |
 | T-0077 | REQ-TEST-011 | real file at `home/.config/opencode/AGENTS.md` | `setup link` | moved to `.bak`, link created |
 | T-0078 | REQ-TEST-011 | `home/.config/opencode/skills` is a symlink to repo `skills/` | `setup link` | becomes a real dir with per-entry links |
 | T-0079 | REQ-TEST-011 | real file at `home/.config/opencode/skills/staffing` | `setup link` | moved to `staffing.bak`, link to repo skill |
-| T-0080 | REQ-TEST-006 | fresh `home` | `setup link --group core` | 3 core skills + 6 core commands linked; `webapp-design`, `webapp`, `private-search` absent; `home/.config/opencode/plugins/agent-identity.ts` absent (plugin is in no group) |
+| T-0080 | REQ-TEST-006 | fresh `home` | `setup link --group core` | 4 core skills + 6 core commands linked; `webapp-design`, `webapp`, `private-search` absent; `home/.config/opencode/plugins/agent-identity.ts` absent (plugin is in no group) |
 | T-0081 | REQ-TEST-006 | full link, then add foreign `local.md` in the skills dir | `setup link --group core` | web and nas links and the plugin link removed; `local.md` kept |
 | T-0082 | REQ-TEST-006 | fresh `home` each | `--group web`; `--group nas`; `--group core,web`; `--group=web` | exit 0, membership matches `list-groups` |
 | T-0084 | REQ-TEST-006 | — | `setup link --group all,web` | exit 1, "cannot be combined" |
