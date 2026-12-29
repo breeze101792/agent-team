@@ -44,7 +44,7 @@ than the CLI), real `ollama` network pulls, real bash 3.2 execution (RISK-0004).
 - Closed environment (`architecture/data-model.md`), `TERM=dumb`, `NO_COLOR=1`,
   fixed locale.
 - No network, no timers except the 60 s runner timeout.
-- The two host profiles in `hosts/` are copied as-is; tests that need a
+- The host profiles in `hosts/` are copied as-is; tests that need a
   profile-specific fixture write `hosts/<test-name>.jsonc` in the copy.
 - `PYTHONDONTWRITEBYTECODE=1` is set so the `sync` import of the renderer
   leaves no `scripts/__pycache__` behind.

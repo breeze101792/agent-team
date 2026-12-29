@@ -1,0 +1,71 @@
+// Host profile: openrouter.
+//
+// One machine's provider set: OpenRouter for opencode, Claude Code, and Codex.
+// `setup.sh render --host openrouter` merges it over the general files under
+// opencode/, claude/, and codex/ and installs the result.
+//
+// No key is stored in any config file. opencode and Codex read
+// OPENROUTER_API_KEY at runtime; Claude Code reads ANTHROPIC_AUTH_TOKEN from
+// the shell that launches it.
+//
+// Keys are each tool's own config keys, verbatim. A key the tool does not
+// define is a mistake in this file, not a new setting.
+
+{
+  // Merged into opencode/opencode.jsonc.
+  "opencode": {
+    "model": "openrouter/anthropic/claude-opus-5.5",
+    "provider": {
+      "openrouter": {
+        "models": {
+          "anthropic/claude-opus-5.5": {
+            "name": "OpenRouter: Claude Opus 5.5",
+            "attachment": true,
+            "tool_call": true,
+            "reasoning": true,
+            "limit": { "context": 1000000, "output": 128000 }
+          }
+        }
+      }
+    },
+    "policies": [
+      { "action": "provider.use", "resource": "*", "effect": "deny" },
+      { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
+      { "action": "provider.use", "resource": "opencode-go", "effect": "allow" }
+    ]
+  },
+
+  // Deep-merged into the `env` block of claude/settings.json.
+  "claude": {
+    "env": {
+      "ANTHROPIC_API_KEY": "",
+      "ANTHROPIC_BASE_URL": "https://openrouter.ai/api",
+      // The [1m] suffix tells Claude Code the model has a 1M context window;
+      // OpenRouter strips it before routing.
+      "ANTHROPIC_DEFAULT_HAIKU_MODEL": "anthropic/claude-opus-5.5[1m]",
+      "ANTHROPIC_DEFAULT_SONNET_MODEL": "anthropic/claude-opus-5.5[1m]",
+      "ANTHROPIC_DEFAULT_OPUS_MODEL": "anthropic/claude-opus-5.5[1m]",
+      "ANTHROPIC_DEFAULT_FABLE_MODEL": "anthropic/claude-opus-5.5[1m]",
+      // Match the model's real window, or Claude Code compacts at the wrong point.
+      "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "1000000"
+    }
+  },
+
+  // Scalars replace the @@HOST_SCALARS@@ marker in codex/config.toml.
+  // model_providers becomes TOML tables at the end of that file.
+  "codex": {
+    "model": "anthropic/claude-opus-5.5",
+    "model_provider": "openrouter",
+    "model_context_window": 1000000,
+    "model_auto_compact_token_limit": 900000,
+    "model_providers": {
+      "openrouter": {
+        "name": "OpenRouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "env_key": "OPENROUTER_API_KEY",
+        "wire_api": "responses",
+        "supports_websockets": false
+      }
+    }
+  }
+}

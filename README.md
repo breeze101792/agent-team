@@ -305,9 +305,11 @@ only settings that are the same everywhere.
 }
 ```
 
-Each section holds that tool's own config keys verbatim. `hosts/nixlab.jsonc`
-and `hosts/ollama.jsonc` are the working examples; copy one and edit the
-endpoints for a new machine, then `bash setup.sh render --host <new>`.
+Each section holds that tool's own config keys verbatim. The profiles in
+`hosts/` are the working examples; copy one and edit the endpoints for a new
+machine, then `bash setup.sh render --host <new>`. The OpenRouter profile keeps
+no key in any config file: opencode and Codex read `OPENROUTER_API_KEY` at
+runtime, and Claude Code reads `ANTHROPIC_AUTH_TOKEN` from its shell.
 
 `scripts/render-configs.py` composes and installs:
 

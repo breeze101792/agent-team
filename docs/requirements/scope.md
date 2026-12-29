@@ -42,7 +42,7 @@
 | A-1 | `python3` is 3.11 or newer on the host (renderer needs `tomllib`). |
 | A-2 | The host is Linux or macOS with POSIX symlinks. |
 | A-3 | The subject under test is the working tree, including uncommitted edits and untracked tracked-directory files. |
-| A-4 | The user's own host profiles (`hosts/*.jsonc`) are copied into the sandbox unchanged and carry no unexpanded `${NAME}` today (`hosts/nixlab.jsonc`, `hosts/ollama.jsonc`). A profile that references an unset variable makes tests that read all profiles fail loudly, not silently. |
+| A-4 | The user's own host profiles (`hosts/*.jsonc`) are copied into the sandbox unchanged and carry no unexpanded `${NAME}` today (`hosts/` holds four profiles). A profile that references an unset variable makes tests that read all profiles fail loudly, not silently. |
 | A-5 | `bash`, `python3`, `basename`, `dirname`, `readlink`, `mkdir`, `rm`, `mv`, `ln`, `cat` exist on the host; they are the only external commands `setup.sh` calls. `scripts/setup-ui.sh` calls none besides `bash` (and `bash` only for `setup.sh list-groups` and the composed command). |
 | A-6 | opencode and Claude Code skip an unreadable include path; a symlink whose target is gone fails the read with ENOENT, which both treat the same as a missing file (researcher: opencode binary `readFileString` NotFound path; Claude Code memory loader `ENOENT` return). Loaded by the fixed `instructions` and `@` hooks in the general sources (ADR-0007). |
 
