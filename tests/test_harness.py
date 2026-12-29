@@ -12,6 +12,8 @@ from tests import harness
 GROUP_ORDER = ("core", "web", "nas", "all")
 EXCLUDED_ROOTS = (".git", ".claude", ".codex", ".omx", ".ui-state", "docs", "tests")
 NESTED_DOCS = "repo/codex/skills/docs"
+HOSTS_PREFIX = f"{harness.SANDBOX_REPO}/{harness.HOSTS_DIR}/"
+FIXTURE_PROFILES = harness.FIXTURE_PROFILES
 PROBE = ["bash", "-c", "echo o; echo e >&2; exit 3"]
 MAPPED_ARGV = ["bash", "setup.sh", "help"]
 PROBE_MODE = 0o600
@@ -99,7 +101,8 @@ class HarnessCases(harness.SandboxTestCase):
             )
 
     def test_t0004_copy_excludes_root_only(self) -> None:
-        """T-0004: the copy drops the root exclusions and keeps nested `docs`."""
+        """T-0004: the copy drops root exclusions, keeps nested `docs`, and
+        carries only the two fixture host profiles."""
         sandbox = self.sandbox()
         keys = sandbox.snapshot()
         self.assertIn(NESTED_DOCS, keys)
@@ -111,13 +114,31 @@ class HarnessCases(harness.SandboxTestCase):
                 if key == excluded or key.startswith(excluded + "/")
             ]
             self.assertEqual(found, [], f"{excluded} was copied")
+        hosts = sorted(
+            key[len(HOSTS_PREFIX):]
+            for key in keys
+            if key.startswith(HOSTS_PREFIX)
+        )
+        self.assertEqual(hosts, sorted(FIXTURE_PROFILES), hosts)
+        for name in FIXTURE_PROFILES:
+            self.assertEqual(
+                sandbox.read_text(f"{HOSTS_PREFIX}{name}"),
+                (harness.PROFILES_DIR / name).read_text(encoding="utf-8"),
+                name,
+            )
+        checked_in = {
+            path.name for path in (harness.REPO_ROOT / "hosts").glob("*.jsonc")
+        }
+        for name in sorted(checked_in - set(FIXTURE_PROFILES)):
+            self.assertNotIn(f"{HOSTS_PREFIX}{name}", keys, name)
         caches = [key for key in keys if "__pycache__" in key.split("/")]
         self.assertEqual(caches, [])
         self.assertIn("repo/setup.sh", keys)
         self.assertIn("repo/scripts/render-configs.py", keys)
         self.assertIn("repo/scripts/sync-agents.py", keys)
         # A remembered UI selection at the repo root is dropped; a nested one
-        # of the same name is copied (T-0004, REQ-TEST-022).
+        # of the same name is copied (T-0004, REQ-TEST-022). The root `hosts/`
+        # directory is excluded too, wherever it appears.
         self.assertEqual(
             harness._copy_ignore(
                 str(harness.REPO_ROOT), [".ui-state", "setup.sh", "codex"]
@@ -125,8 +146,12 @@ class HarnessCases(harness.SandboxTestCase):
             {".ui-state"},
         )
         self.assertEqual(
+            harness._copy_ignore(str(harness.REPO_ROOT), ["hosts"]),
+            {"hosts"},
+        )
+        self.assertEqual(
             harness._copy_ignore(
-                str(harness.REPO_ROOT / "codex"), [".ui-state", "docs"]
+                str(harness.REPO_ROOT / "codex"), [".ui-state", "docs", "hosts"]
             ),
             set(),
         )

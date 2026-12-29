@@ -1,0 +1,74 @@
+// Test host profile: fixture.
+//
+// Fixture profile owned by the test suite. `tests/harness.py` copies it to
+// <sb>/repo/hosts/fixture.jsonc in every sandbox, so no case depends on the
+// user's own host profiles under the repository's hosts/ directory.
+
+{
+  // Two entries in a deliberate order, so a pull case can prove ordering.
+  "pull": [
+    "fixture-model-beta:7b",
+    "fixture-model-alpha:13b"
+  ],
+
+  // Merged into opencode/opencode.jsonc.
+  "opencode": {
+    "model": "fixture-provider/fixture-model-alpha:13b",
+    "provider": {
+      "fixture-provider": {
+        "npm": "@ai-sdk/openai-compatible",
+        "name": "Fixture Provider",
+        "options": {
+          "baseURL": "http://127.0.0.1:18080/v1"
+        },
+        "models": {
+          "fixture-model-alpha:13b": {
+            "name": "FIXTURE: Model Alpha",
+            "tool_call": true,
+            "reasoning": true,
+            "limit": { "context": 131072, "output": 8192 }
+          },
+          "fixture-model-beta:7b": {
+            "name": "FIXTURE: Model Beta",
+            "tool_call": true,
+            "reasoning": true,
+            "limit": { "context": 32768, "output": 4096 }
+          }
+        }
+      }
+    },
+    "policies": [
+      { "action": "provider.use", "resource": "*", "effect": "deny" },
+      { "action": "provider.use", "resource": "fixture-provider", "effect": "allow" }
+    ]
+  },
+
+  // Deep-merged into the `env` block of claude/settings.json.
+  "claude": {
+    "env": {
+      "ANTHROPIC_AUTH_TOKEN": "fixture-token",
+      "ANTHROPIC_API_KEY": "",
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:18080",
+      "ANTHROPIC_DEFAULT_HAIKU_MODEL": "fixture-model-alpha:13b",
+      "ANTHROPIC_DEFAULT_SONNET_MODEL": "fixture-model-alpha:13b",
+      "ANTHROPIC_DEFAULT_OPUS_MODEL": "fixture-model-alpha:13b",
+      "ANTHROPIC_DEFAULT_FABLE_MODEL": "fixture-model-alpha:13b",
+      "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "128000"
+    }
+  },
+
+  // Scalars replace the @@HOST_SCALARS@@ marker in codex/config.toml.
+  "codex": {
+    "model": "fixture-model-alpha:13b",
+    "model_provider": "fixture-gateway",
+    "model_context_window": 128000,
+    "model_auto_compact_token_limit": 100000,
+    "model_providers": {
+      "fixture-gateway": {
+        "name": "Fixture gateway",
+        "base_url": "http://127.0.0.1:18080/v1",
+        "wire_api": "responses"
+      }
+    }
+  }
+}

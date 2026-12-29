@@ -30,8 +30,7 @@
     },
     "policies": [
       { "action": "provider.use", "resource": "*", "effect": "deny" },
-      { "action": "provider.use", "resource": "openrouter", "effect": "allow" },
-      { "action": "provider.use", "resource": "opencode-go", "effect": "allow" }
+      { "action": "provider.use", "resource": "openrouter", "effect": "allow" }
     ]
   },
 

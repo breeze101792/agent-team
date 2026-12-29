@@ -19,6 +19,7 @@ CODEX_DIR = fixtures.CODEX_DIR
 CLAUDE_DIR = fixtures.CLAUDE_DIR
 BACKUP_SUFFIX = fixtures.BACKUP_SUFFIX
 OLLAMA_LOG = fixtures.OLLAMA_LOG
+HOST = fixtures.HOST_NAME
 
 CUSTOM_DIR = "custom_llm"
 CUSTOM_PROMPT = f"{CUSTOM_DIR}/AGENTS.md"
@@ -70,12 +71,12 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox = self.sandbox()
         before = sandbox.snapshot()
         dry = sandbox.run(["setup", "link", "opencode,claude,codex",
-                           "--host", "nixlab", "--dry-run"])
+                           "--host", HOST, "--dry-run"])
         self.assertExit(dry, 0)
         self.assertOnStdout("Would create custom overlay", dry)
         sandbox.assert_unchanged(before)
         result = sandbox.run(["setup", "link", "opencode,claude,codex",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         self.assertExists(sandbox, f"{CUSTOM_DIR}/skills", result)
         self.assertMissing(sandbox, CUSTOM_PROMPT, result)
@@ -90,7 +91,7 @@ class OverlayCases(harness.SandboxTestCase):
         overlay_skill(sandbox, "one")
         overlay_skill(sandbox, "two")
         result = sandbox.run(["setup", "link", "opencode,claude,codex",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         self.assertEqual(
             sandbox.readlink(OPENCODE_LOCAL), custom_link(sandbox, "AGENTS.md")
@@ -114,7 +115,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox.write_text("overlay-real/AGENTS.md", "ELSE\n")
         sandbox.symlink("elsewhere", str(real))
         result = sandbox.run(
-            ["setup", "link", "opencode,codex", "--host", "nixlab"],
+            ["setup", "link", "opencode,codex", "--host", HOST],
             env={"CUSTOM_LLM_DIR": str(elsewhere)},
         )
         self.assertExit(result, 0)
@@ -128,7 +129,7 @@ class OverlayCases(harness.SandboxTestCase):
         # still remove the link that points into the real folder.
         sandbox.remove("overlay-real/AGENTS.md")
         stale = sandbox.run(
-            ["setup", "link", "opencode", "--host", "nixlab"],
+            ["setup", "link", "opencode", "--host", HOST],
             env={"CUSTOM_LLM_DIR": str(elsewhere)},
         )
         self.assertExit(stale, 0)
@@ -139,7 +140,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox = self.sandbox()
         sandbox.write_text(CUSTOM_PROMPT, OVERLAY_TEXT + "\n")
         result = sandbox.run(["setup", "link", "opencode,claude,codex",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         self.assertIn(OPENCODE_INSTRUCTION, opencode_instructions(sandbox))
         claude = sandbox.read_text(CLAUDE_AGENTSMD).rstrip().splitlines()
@@ -154,7 +155,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox = self.sandbox()
         overlay_skill(sandbox, "one")
         result = sandbox.run(["setup", "link", "opencode,claude,codex",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         self.assertMissing(sandbox, OPENCODE_LOCAL, result)
         self.assertMissing(sandbox, CLAUDE_LOCAL, result)
@@ -170,7 +171,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox = self.sandbox()
         overlay_skill(sandbox, "one")
         result = sandbox.run(["setup", "link", "--group", "core",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         self.assertEqual(
             sandbox.readlink(f"{OPENCODE_SKILLS}/one"),
@@ -181,10 +182,10 @@ class OverlayCases(harness.SandboxTestCase):
         # A later group-selected run must keep the overlay links: they are not
         # members of any repo group.
         sandbox.write_text(CUSTOM_PROMPT, OVERLAY_TEXT + "\n")
-        full = sandbox.run(["setup", "link", "--host", "nixlab"])
+        full = sandbox.run(["setup", "link", "--host", HOST])
         self.assertExit(full, 0)
         narrowed = sandbox.run(["setup", "link", "--group", "core",
-                                "--host", "nixlab"])
+                                "--host", HOST])
         self.assertExit(narrowed, 0)
         self.assertEqual(
             sandbox.readlink(OPENCODE_LOCAL), custom_link(sandbox, "AGENTS.md")
@@ -197,7 +198,7 @@ class OverlayCases(harness.SandboxTestCase):
         other = self.sandbox()
         other.write_text(CUSTOM_PROMPT, OVERLAY_TEXT + "\n")
         overlay_skill(other, "one")
-        result = other.run(["setup", "link", "claude", "--host", "nixlab"],
+        result = other.run(["setup", "link", "claude", "--host", HOST],
                            env={"SKILL_GROUP": "web"})
         self.assertExit(result, 0)
         self.assertEqual(
@@ -214,7 +215,7 @@ class OverlayCases(harness.SandboxTestCase):
         overlay_skill(sandbox, "one")
         overlay_skill(sandbox, "staffing")
         result = sandbox.run(["setup", "link", "opencode,codex",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 1)
         self.assertOnStderr("Custom skill name collision: staffing", result)
         self.assertMissing(sandbox, f"{OPENCODE_SKILLS}/one", result)
@@ -222,7 +223,7 @@ class OverlayCases(harness.SandboxTestCase):
         own = self.sandbox()
         overlay_skill(own, "one")
         overlay_skill(own, "design")
-        result = own.run(["setup", "link", "codex", "--host", "nixlab"])
+        result = own.run(["setup", "link", "codex", "--host", HOST])
         self.assertExit(result, 1)
         self.assertOnStderr("Custom skill name collision: design", result)
         self.assertMissing(own, f"{CODEX_SKILLS}/one", result)
@@ -234,14 +235,14 @@ class OverlayCases(harness.SandboxTestCase):
         overlay_skill(sandbox, "one")
         overlay_skill(sandbox, "two")
         first = sandbox.run(["setup", "link", "opencode,claude,codex",
-                             "--host", "nixlab"])
+                             "--host", HOST])
         self.assertExit(first, 0)
         sandbox.remove(f"{CUSTOM_SKILLS}/two")
         sandbox.remove(CUSTOM_PROMPT)
         sandbox.symlink(f"{CLAUDE_SKILLS}/mine.md", str(sandbox.path(ELSEWHERE)))
         sandbox.write_text(f"{CLAUDE_SKILLS}/note/keep.txt", "keep\n")
         result = sandbox.run(["setup", "link", "opencode,claude,codex",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         self.assertMissing(sandbox, OPENCODE_LOCAL, result)
         self.assertMissing(sandbox, CLAUDE_LOCAL, result)
@@ -262,7 +263,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox.write_text(ELSEWHERE, ELSEWHERE_BODY)
         sandbox.write_text(f"{CLAUDE_SKILLS}/one", "real\n")
         sandbox.symlink(CLAUDE_LOCAL, str(sandbox.path(ELSEWHERE)))
-        result = sandbox.run(["setup", "link", "claude", "--host", "nixlab"])
+        result = sandbox.run(["setup", "link", "claude", "--host", HOST])
         self.assertExit(result, 0)
         self.assertEqual(
             sandbox.read_text(f"{CLAUDE_SKILLS}/one{BACKUP_SUFFIX}"), "real\n"
@@ -284,7 +285,7 @@ class OverlayCases(harness.SandboxTestCase):
         overlay_skill(sandbox, "one")
         before = sandbox.snapshot()
         result = sandbox.run(["setup", "link", "opencode,claude,codex",
-                              "--host", "nixlab", "--dry-run"])
+                              "--host", HOST, "--dry-run"])
         self.assertExit(result, 0)
         self.assertOnStdout(
             f"Would link (opencode): {sandbox.path(OPENCODE_LOCAL)}", result
@@ -292,13 +293,13 @@ class OverlayCases(harness.SandboxTestCase):
         self.assertOnStdout(str(sandbox.path(f"{CUSTOM_SKILLS}/one")), result)
         sandbox.assert_unchanged(before)
         first = sandbox.run(["setup", "link", "opencode,claude,codex",
-                             "--host", "nixlab"])
+                             "--host", HOST])
         self.assertExit(first, 0)
         sandbox.remove(f"{CUSTOM_SKILLS}/one")
         sandbox.remove(CUSTOM_PROMPT)
         stale = sandbox.snapshot()
         removal = sandbox.run(["setup", "link", "opencode,claude,codex",
-                               "--host", "nixlab", "--dry-run"])
+                               "--host", HOST, "--dry-run"])
         self.assertExit(removal, 0)
         self.assertOnStdout(
             f"Would remove: {sandbox.path(OPENCODE_LOCAL)}", removal
@@ -308,11 +309,11 @@ class OverlayCases(harness.SandboxTestCase):
         )
         sandbox.assert_unchanged(stale)
         restored = sandbox.run(["setup", "link", "opencode,claude,codex",
-                                "--host", "nixlab"])
+                                "--host", HOST])
         self.assertExit(restored, 0)
         settled = sandbox.snapshot()
         result = sandbox.run(["setup", "link", "opencode,claude,codex",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         sandbox.assert_unchanged(settled)
 
@@ -320,20 +321,20 @@ class OverlayCases(harness.SandboxTestCase):
         """T-0210: editing AGENTS.md drifts the Codex target only."""
         sandbox = self.sandbox()
         sandbox.write_text(CUSTOM_PROMPT, "NOTE-A\n")
-        first = sandbox.run(["setup", "render", "--host", "nixlab"])
+        first = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(first, 0)
         self.assertIn("NOTE-A", codex_developer(sandbox))
         sandbox.write_text(CUSTOM_PROMPT, "NOTE-A\nNOTE-B\n")
         before = sandbox.snapshot()
-        check = sandbox.run(["setup", "render", "--host", "nixlab", "--check"])
+        check = sandbox.run(["setup", "render", "--host", HOST, "--check"])
         self.assertExit(check, 1)
         self.assertOnStdout("NOTE-B", check)
         sandbox.assert_unchanged(before)
-        dry = sandbox.run(["setup", "render", "--host", "nixlab", "--dry-run"])
+        dry = sandbox.run(["setup", "render", "--host", HOST, "--dry-run"])
         self.assertExit(dry, 0)
         self.assertOnStdout("NOTE-B", dry)
         sandbox.assert_unchanged(before)
-        install = sandbox.run(["setup", "render", "--host", "nixlab"])
+        install = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(install, 0)
         text = codex_developer(sandbox)
         self.assertIn("NOTE-A", text)
@@ -347,7 +348,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox.write_text("a/AGENTS.md", "AAA\n")
         sandbox.write_text("b/AGENTS.md", "BBB\n")
         result = sandbox.run(
-            ["render", "--host", "nixlab", "--custom-dir", str(first_dir),
+            ["render", "--host", HOST, "--custom-dir", str(first_dir),
              "codex"],
             env={"CUSTOM_LLM_DIR": str(second_dir)},
         )
@@ -360,7 +361,7 @@ class OverlayCases(harness.SandboxTestCase):
         other.write_text("a/AGENTS.md", "AAA\n")
         other.write_text("b/AGENTS.md", "BBB\n")
         result = other.run(
-            ["render", "--host", "nixlab", "codex"],
+            ["render", "--host", HOST, "codex"],
             env={"CUSTOM_LLM_DIR": str(other.root / "b")},
         )
         self.assertExit(result, 0)
@@ -373,7 +374,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox = self.sandbox()
         sandbox.write_text(CUSTOM_PROMPT, OVERLAY_TEXT + "\n")
         overlay_skill(sandbox, "one")
-        result = sandbox.run(["setup", "all", "--host", "nixlab"],
+        result = sandbox.run(["setup", "all", "--host", HOST],
                              env={"FAKE_OLLAMA_LOG": OLLAMA_LOG})
         self.assertExit(result, 0)
         self.assertEqual(
@@ -390,24 +391,24 @@ class OverlayCases(harness.SandboxTestCase):
         """T-0213: ${NAME} in the overlay stays literal."""
         sandbox = self.sandbox()
         sandbox.write_text(CUSTOM_PROMPT, "${NOT_SET_ANYWHERE}\n")
-        result = sandbox.run(["render", "--host", "nixlab", "codex"])
+        result = sandbox.run(["render", "--host", HOST, "codex"])
         self.assertExit(result, 0)
         self.assertIn("${NOT_SET_ANYWHERE}", codex_developer(sandbox))
 
     def test_t0214_codex_encodes_any_overlay_content(self) -> None:
         """T-0214: quotes, backslashes, and newlines stay valid TOML."""
         sandbox = self.sandbox()
-        first = sandbox.run(["render", "--host", "nixlab", "codex"])
+        first = sandbox.run(["render", "--host", HOST, "codex"])
         self.assertExit(first, 0)
         general = general_developer(sandbox)
         overlay = 'line "one"\nback\\slash\nlast line'
         sandbox.write_text(CUSTOM_PROMPT, overlay + "\n")
-        result = sandbox.run(["render", "--host", "nixlab", "codex"])
+        result = sandbox.run(["render", "--host", HOST, "codex"])
         self.assertExit(result, 0)
         self.assertEqual(
             codex_developer(sandbox), f"{general}\n\n{overlay}"
         )
-        check = sandbox.run(["render", "--host", "nixlab", "--check", "codex"])
+        check = sandbox.run(["render", "--host", HOST, "--check", "codex"])
         self.assertExit(check, 0)
 
     def test_t0215_no_link_without_agents_md_leaves_entries(self) -> None:
@@ -418,7 +419,7 @@ class OverlayCases(harness.SandboxTestCase):
         sandbox.symlink(OPENCODE_LOCAL, str(sandbox.path(ELSEWHERE)))
         before = sandbox.snapshot()
         result = sandbox.run(["setup", "link", "opencode,claude",
-                              "--host", "nixlab"])
+                              "--host", HOST])
         self.assertExit(result, 0)
         for path in (OPENCODE_LOCAL, CLAUDE_LOCAL):
             sandbox.assert_unchanged(before, within=path)
@@ -428,7 +429,7 @@ class OverlayCases(harness.SandboxTestCase):
         """T-0217: a plain file at the overlay path is refused, not overwritten."""
         sandbox = self.sandbox()
         sandbox.write_text(CUSTOM_DIR, "not a folder\n")
-        result = sandbox.run(["setup", "link", "opencode", "--host", "nixlab"])
+        result = sandbox.run(["setup", "link", "opencode", "--host", HOST])
         self.assertExit(result, 1)
         self.assertOnStderr("Custom overlay is not a directory:", result)
         self.assertEqual(sandbox.read_text(CUSTOM_DIR), "not a folder\n")
@@ -437,11 +438,11 @@ class OverlayCases(harness.SandboxTestCase):
         """T-0216: a later repo skill with an overlay name stops the next run."""
         sandbox = self.sandbox()
         overlay_skill(sandbox, "one")
-        first = sandbox.run(["setup", "link", "opencode", "--host", "nixlab"])
+        first = sandbox.run(["setup", "link", "opencode", "--host", HOST])
         self.assertExit(first, 0)
         sandbox.write_text(f"{SHARED_SKILL_ONE}/SKILL.md", SKILL_BODY)
         before = sandbox.snapshot()
-        result = sandbox.run(["setup", "link", "opencode", "--host", "nixlab"])
+        result = sandbox.run(["setup", "link", "opencode", "--host", HOST])
         self.assertExit(result, 1)
         self.assertOnStderr("Custom skill name collision: one", result)
         sandbox.assert_unchanged(before)

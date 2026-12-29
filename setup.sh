@@ -211,7 +211,7 @@ Options:
 
 Environment:
   HOST_PROFILE      Host profile to use when --host is absent (default: none)
-                    Same names as --host, e.g. HOST_PROFILE=nixlab
+                    Same names as --host, e.g. HOST_PROFILE=homelab
   SKILL_GROUP       Skill groups to link when --group is absent (default: all)
                     Comma-separated, e.g. SKILL_GROUP=core,web
   CUSTOM_LLM_DIR    Standalone overlay folder holding AGENTS.md and skills/
@@ -228,14 +228,14 @@ Exit codes:
 
 Examples:
   $(basename "$0")  the picker on a terminal, all otherwise
-  $(basename "$0") render --host nixlab
-  $(basename "$0") render --host nixlab --check
-  $(basename "$0") render --host nixlab --dry-run
+  $(basename "$0") render --host homelab
+  $(basename "$0") render --host homelab --check
+  $(basename "$0") render --host homelab --dry-run
   $(basename "$0") render
-  HOST_PROFILE=nixlab $(basename "$0") render
-  $(basename "$0") pull --host nixlab
+  HOST_PROFILE=homelab $(basename "$0") render
+  $(basename "$0") pull --host homelab
   $(basename "$0") link
-  $(basename "$0") link --host nixlab
+  $(basename "$0") link --host homelab
   $(basename "$0") link --group core
   $(basename "$0") link --group=web
   SKILL_GROUP=core,web $(basename "$0") link
@@ -245,7 +245,7 @@ Examples:
   $(basename "$0") all claude,opencode
   $(basename "$0") all claude --dry-run
   $(basename "$0") ui
-  $(basename "$0") ui --host nixlab --print-plan
+  $(basename "$0") ui --host homelab --print-plan
 EOF
 }
 

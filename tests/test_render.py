@@ -20,6 +20,7 @@ OPENCODE_MARKER = fixtures.OPENCODE_MARKER
 CODEX_MARKER = fixtures.CODEX_MARKER
 CLAUDE_MARKER_KEY = fixtures.CLAUDE_MARKER_KEY
 MODES = fixtures.TARGET_MODES
+HOST = fixtures.HOST_NAME
 SECRET_PROFILE = "repo/hosts/sec.jsonc"
 SECRET_PROFILE_BODY = """{
   "claude": {
@@ -79,7 +80,7 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0040_render_installs_three_targets_with_modes_and_markers(self) -> None:
         """T-0040: `render --host` installs all three targets with their modes."""
         sandbox = self.sandbox()
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 0)
         snapshot = sandbox.snapshot()
         for target, mode in MODES.items():
@@ -99,7 +100,9 @@ class RenderCases(harness.SandboxTestCase):
         self.assertIn(CLAUDE_MARKER_KEY, claude, result.describe())
         composed = parse_opencode(opencode)
         self.assertIn("provider", composed, result.describe())
-        self.assertIn("ollama", composed["provider"], result.describe())
+        self.assertIn(
+            fixtures.HOST_PROVIDER, composed["provider"], result.describe()
+        )
 
     def test_t0041_hostless_render_carries_no_provider(self) -> None:
         """T-0041: a hostless render installs the general sources alone."""
@@ -119,7 +122,7 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0042_hostless_render_over_a_host_install_exits_2(self) -> None:
         """T-0042: a forgotten `--host` will not drop an installed host."""
         sandbox = self.sandbox()
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         before = {target: sandbox.read_text(target) for target in TARGETS}
         result = sandbox.run(["setup", "render"])
         self.assertExit(result, 2)
@@ -134,7 +137,7 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0043_explicit_host_none_downgrades(self) -> None:
         """T-0043: `--host none` deliberately drops the host section."""
         sandbox = self.sandbox()
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         result = sandbox.run(["setup", "render", "--host", "none"])
         self.assertExit(result, 0)
         composed = parse_opencode(sandbox.read_text(OPENCODE_TARGET))
@@ -145,9 +148,9 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0044_check_on_an_installed_target_is_clean(self) -> None:
         """T-0044: `--check` after an install reports up to date and writes nothing."""
         sandbox = self.sandbox()
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         before = sandbox.snapshot()
-        result = sandbox.run(["setup", "render", "--host", "nixlab", "--check"])
+        result = sandbox.run(["setup", "render", "--host", HOST, "--check"])
         self.assertExit(result, 0)
         self.assertOnStdout("up to date", result)
         sandbox.assert_unchanged(before)
@@ -155,13 +158,13 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0045_check_reports_drift(self) -> None:
         """T-0045: `--check` after a source edit exits 1 with a diff."""
         sandbox = self.sandbox()
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         sandbox.write_text(
             OPENCODE_SOURCE,
             fixtures.drift_opencode_source(sandbox.read_text(OPENCODE_SOURCE)),
         )
         before = sandbox.snapshot()
-        result = sandbox.run(["setup", "render", "--host", "nixlab", "--check"])
+        result = sandbox.run(["setup", "render", "--host", HOST, "--check"])
         self.assertExit(result, 1)
         self.assertOnStdout("drift", result)
         self.assertOnStdout("+++ composed opencode", result)
@@ -170,13 +173,13 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0046_dry_run_reports_drift_and_exits_0(self) -> None:
         """T-0046: `--dry-run` prints the same diff and exits 0."""
         sandbox = self.sandbox()
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         sandbox.write_text(
             OPENCODE_SOURCE,
             fixtures.drift_opencode_source(sandbox.read_text(OPENCODE_SOURCE)),
         )
         before = sandbox.snapshot()
-        result = sandbox.run(["setup", "render", "--host", "nixlab", "--dry-run"])
+        result = sandbox.run(["setup", "render", "--host", HOST, "--dry-run"])
         self.assertExit(result, 0)
         self.assertOnStdout("would change", result)
         self.assertOnStdout("+++ composed opencode", result)
@@ -251,7 +254,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0051: a compose failure in the first tool writes no target."""
         sandbox = self.sandbox()
         sandbox.write_text(OPENCODE_SOURCE, CORRUPT_JSON)
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 2)
         for target in TARGETS:
             self.assertMissing(sandbox, target, result)
@@ -260,7 +263,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0052: a foreign regular target is renamed `.bak` before the write."""
         sandbox = self.sandbox()
         sandbox.write_text(CLAUDE_TARGET, FOREIGN_CLAUDE)
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 0)
         self.assertEqual(
             sandbox.read_text(CLAUDE_TARGET + BACKUP_SUFFIX),
@@ -274,9 +277,9 @@ class RenderCases(harness.SandboxTestCase):
         """T-0053: the next foreign install takes `.bak.1`, never reusing `.bak`."""
         sandbox = self.sandbox()
         sandbox.write_text(CLAUDE_TARGET, FOREIGN_CLAUDE)
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         sandbox.write_text(CLAUDE_TARGET, FOREIGN_CLAUDE_AGAIN)
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 0)
         self.assertEqual(
             sandbox.read_text(CLAUDE_TARGET + BACKUP_SUFFIX),
@@ -295,7 +298,7 @@ class RenderCases(harness.SandboxTestCase):
         sandbox.write_text(CLAUDE_TARGET, FOREIGN_CLAUDE)
         sandbox.write_text(CLAUDE_TARGET + BACKUP_SUFFIX, OLDER_BACKUP)
         sandbox.write_text(CLAUDE_TARGET + BACKUP_SUFFIX + ".1", NEWER_BACKUP)
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 0)
         self.assertEqual(
             sandbox.read_text(CLAUDE_TARGET + BACKUP_SUFFIX + ".2"),
@@ -318,7 +321,7 @@ class RenderCases(harness.SandboxTestCase):
         sandbox = self.sandbox()
         sandbox.write_text(ELSEWHERE, ELSEWHERE_BODY)
         sandbox.symlink(CLAUDE_TARGET, str(sandbox.path(ELSEWHERE)))
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 0)
         self.assertEqual(
             sandbox.snapshot()[CLAUDE_TARGET].kind, "file", result.describe()
@@ -334,7 +337,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0056: a non-zero verification exit writes no target and no backup."""
         sandbox = self.sandbox(env={"FAKE_OPENCODE_MODE": "fail"})
         result = sandbox.run(
-            ["setup", "render", "--host", "nixlab"],
+            ["setup", "render", "--host", HOST],
             env={"FAKE_OPENCODE_LOG": str(sandbox.path(OPENCODE_LOG))},
         )
         self.assertExit(result, 2)
@@ -351,7 +354,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0057: a config path missing from stdout fails verification."""
         sandbox = self.sandbox(env={"FAKE_OPENCODE_MODE": "noread"})
         result = sandbox.run(
-            ["setup", "render", "--host", "nixlab"],
+            ["setup", "render", "--host", HOST],
             env={"FAKE_OPENCODE_LOG": str(sandbox.path(OPENCODE_LOG))},
         )
         self.assertExit(result, 2)
@@ -367,7 +370,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0058: a `kind=invalid` diagnostic fails verification."""
         sandbox = self.sandbox(env={"FAKE_OPENCODE_MODE": "invalid"})
         result = sandbox.run(
-            ["setup", "render", "--host", "nixlab"],
+            ["setup", "render", "--host", HOST],
             env={"FAKE_OPENCODE_LOG": str(sandbox.path(OPENCODE_LOG))},
         )
         self.assertExit(result, 2)
@@ -383,7 +386,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0059: a `kind=unsupported` diagnostic is not a rejection."""
         sandbox = self.sandbox(env={"FAKE_OPENCODE_MODE": "unsupported"})
         result = sandbox.run(
-            ["setup", "render", "--host", "nixlab"],
+            ["setup", "render", "--host", HOST],
             env={"FAKE_OPENCODE_LOG": str(sandbox.path(OPENCODE_LOG))},
         )
         self.assertExit(result, 0)
@@ -399,7 +402,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0060: with no binary on PATH the config is installed unverified."""
         sandbox = self.sandbox(fakes=("ollama",))
         result = sandbox.run(
-            ["setup", "render", "--host", "nixlab"],
+            ["setup", "render", "--host", HOST],
             env={"FAKE_OPENCODE_LOG": str(sandbox.path(OPENCODE_LOG))},
         )
         self.assertExit(result, 0)
@@ -411,16 +414,16 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0061_second_render_changes_nothing(self) -> None:
         """T-0061: a second identical render exits 0 and touches no mtime."""
         sandbox = self.sandbox()
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         before = sandbox.snapshot()
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 0)
         sandbox.assert_unchanged(before)
 
     def test_t0062_one_tool_writes_one_target(self) -> None:
         """T-0062: `render … codex` writes only the codex target."""
         sandbox = self.sandbox()
-        result = sandbox.run(["render", "--host", "nixlab", "codex"])
+        result = sandbox.run(["render", "--host", HOST, "codex"])
         self.assertExit(result, 0)
         self.assertExists(sandbox, CODEX_TARGET, result)
         self.assertMissing(sandbox, OPENCODE_TARGET, result)
@@ -442,13 +445,13 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0064_verify_alone_installs_nothing(self) -> None:
         """T-0064: `--verify` alone reports `verified` and writes nothing."""
         sandbox = self.sandbox()
-        self.assertExit(sandbox.run(["setup", "render", "--host", "nixlab"]), 0)
+        self.assertExit(sandbox.run(["setup", "render", "--host", HOST]), 0)
         sandbox.write_text(
             OPENCODE_SOURCE,
             fixtures.drift_opencode_source(sandbox.read_text(OPENCODE_SOURCE)),
         )
         before = sandbox.snapshot()
-        result = sandbox.run(["render", "--host", "nixlab", "--verify"])
+        result = sandbox.run(["render", "--host", HOST, "--verify"])
         self.assertExit(result, 0)
         self.assertOnStdout("verified", result)
         sandbox.assert_unchanged(before)
@@ -467,7 +470,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0066: a failure in the second tool leaves the first install in place."""
         sandbox = self.sandbox()
         sandbox.write_text(CLAUDE_SOURCE, CORRUPT_JSON)
-        result = sandbox.run(["setup", "render", "--host", "nixlab"])
+        result = sandbox.run(["setup", "render", "--host", HOST])
         self.assertExit(result, 2)
         self.assertExists(sandbox, OPENCODE_TARGET, result)
         self.assertMissing(sandbox, CLAUDE_TARGET, result)
@@ -476,7 +479,7 @@ class RenderCases(harness.SandboxTestCase):
     def test_t0067_verify_needs_the_opencode_target(self) -> None:
         """T-0067: `--verify` naming another tool alone is a compose error."""
         result = self.sandbox().run(
-            ["render", "--host", "nixlab", "--verify", "claude"]
+            ["render", "--host", HOST, "--verify", "claude"]
         )
         self.assertExit(result, 2)
 
@@ -484,7 +487,7 @@ class RenderCases(harness.SandboxTestCase):
         """T-0068: without `--backup-if-foreign` the foreign target is replaced."""
         sandbox = self.sandbox()
         sandbox.write_text(CODEX_TARGET, FOREIGN_CODEX)
-        result = sandbox.run(["render", "--host", "nixlab", "codex"])
+        result = sandbox.run(["render", "--host", HOST, "codex"])
         self.assertExit(result, 0)
         self.assertMissing(sandbox, CODEX_TARGET + BACKUP_SUFFIX, result)
         codex = tomllib.loads(sandbox.read_text(CODEX_TARGET))
@@ -497,9 +500,9 @@ class RenderCases(harness.SandboxTestCase):
         default = self.sandbox()
         repo = str(explicit.path("repo"))
         first = explicit.run(
-            ["render", "--repo", repo, "--host", "nixlab", "codex"]
+            ["render", "--repo", repo, "--host", HOST, "codex"]
         )
-        second = default.run(["render", "--host", "nixlab", "codex"])
+        second = default.run(["render", "--host", HOST, "codex"])
         self.assertExit(first, 0)
         self.assertExit(second, 0)
         self.assertEqual(

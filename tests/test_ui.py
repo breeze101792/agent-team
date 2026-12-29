@@ -40,8 +40,8 @@ CHECK_FLAG = "--check"
 DRY_RUN_FLAG = "--dry-run"
 LIST_GROUPS = "list-groups"
 NONE_HOST = "none"
-HOST = "nixlab"
-OTHER_HOST = "ollama"
+HOST = fixtures.HOST_NAME
+OTHER_HOST = fixtures.OTHER_HOST_NAME
 CORE_GROUP = "core"
 WEB_GROUP = "web"
 NAS_GROUP = "nas"
@@ -299,8 +299,8 @@ class UiCases(harness.SandboxTestCase):
         self, mode: str, words: list[str], sandbox: harness.Sandbox
     ) -> None:
         """Execute one plan line and assert the IF-0001 exit and effect of its mode."""
-        models = fixtures.pull_entries(sandbox.read_text(fixtures.NIXLAB_PROFILE))
-        self.assertTrue(models, "the nixlab profile names no model")
+        models = fixtures.pull_entries(sandbox.read_text(fixtures.HOST_PROFILE))
+        self.assertTrue(models, "the fixture profile names no model")
         host = self.flag_value(words, HOST_FLAG)
         self.assertIsNotNone(host, words)
         if mode == CHECK:
@@ -824,7 +824,7 @@ class UiCases(harness.SandboxTestCase):
                 sandbox.assert_unchanged(before)
 
     def test_t0165_the_check_line_reports_drift_with_exit_1(self) -> None:
-        """T-0165: the check line is `render --check --host nixlab` and exits 1 on drift."""
+        """T-0165: the check line is `render --check --host fixture` and exits 1 on drift."""
         sandbox = self.sandbox(env={"HOST_PROFILE": HOST})
         plan = self.print_plan(sandbox)
         words = self.mode_words(plan, CHECK)
@@ -1011,8 +1011,8 @@ class UiCases(harness.SandboxTestCase):
     def test_t0180_bare_setup_with_piped_stdio_still_runs_all(self) -> None:
         """T-0180: a piped `setup` with no command runs `all`, as it always did."""
         sandbox = self.sandbox(env={"HOST_PROFILE": HOST})
-        models = fixtures.pull_entries(sandbox.read_text(fixtures.NIXLAB_PROFILE))
-        self.assertTrue(models, "the nixlab profile names no model")
+        models = fixtures.pull_entries(sandbox.read_text(fixtures.HOST_PROFILE))
+        self.assertTrue(models, "the fixture profile names no model")
         result = sandbox.run(
             ["setup"],
             env={"FAKE_OLLAMA_LOG": str(sandbox.path(fixtures.OLLAMA_LOG))},

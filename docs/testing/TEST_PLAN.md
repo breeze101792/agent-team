@@ -19,8 +19,8 @@ than the CLI), real `ollama` network pulls, real bash 3.2 execution (RISK-0004).
 
 - stdlib `unittest`, discovery from `tests/` (ADR-0002).
 - Files: `tests/harness.py`, `tests/compat.py`, `tests/fixtures.py`,
-  `tests/fakes/{ollama,opencode}`, and eight `tests/test_*.py` modules
-  (`architecture/overview.md`).
+  `tests/fakes/{ollama,opencode}`, `tests/profiles/{fixture,other}.jsonc`,
+  and ten `tests/test_*.py` modules (`architecture/overview.md`).
 - One `Sandbox` per test method, created in the test body or `setUp`, closed in
   `addCleanup`; never shared between methods.
 
@@ -44,8 +44,12 @@ than the CLI), real `ollama` network pulls, real bash 3.2 execution (RISK-0004).
 - Closed environment (`architecture/data-model.md`), `TERM=dumb`, `NO_COLOR=1`,
   fixed locale.
 - No network, no timers except the 60 s runner timeout.
-- The host profiles in `hosts/` are copied as-is; tests that need a
-  profile-specific fixture write `hosts/<test-name>.jsonc` in the copy.
+- The harness never copies the user's `hosts/` directory. Every sandbox's
+  `repo/hosts/` holds only the two checked-in fixture profiles
+  `tests/profiles/fixture.jsonc` and `tests/profiles/other.jsonc`, so adding,
+  renaming, editing, or deleting a repo host profile cannot change any test
+  result. A case that needs another profile writes `hosts/<test-name>.jsonc`
+  in the copy beside the two fixtures.
 - `PYTHONDONTWRITEBYTECODE=1` is set so the `sync` import of the renderer
   leaves no `scripts/__pycache__` behind.
 - A command that propagates an external tool's exit status (`ollama pull`)
@@ -78,9 +82,9 @@ are ignored (`README.md:183-185`).
 | --- | --- | --- |
 | RISK-0001 | A test writes to the real `$HOME` | Guard 1 and the closed environment; every fixture lives under the sandbox; no case calls the scripts outside `Sandbox.run`. |
 | RISK-0002 | The real `ollama` or `opencode` runs | Closed `PATH` with only sandbox dirs; guard 4; T-0006 proves it. The one exception is T-0150, gated by `RUN_REAL_VERIFY`. |
-| RISK-0003 | The copy diverges from the tracked tree | Copy from the working tree, not `git archive`; exclude only `.git`, `__pycache__`, `.claude`, `.codex`, `.omx`, `docs`, `tests`. |
+| RISK-0003 | The copy diverges from the tracked tree | Copy from the working tree, not `git archive`; exclude only `.git`, `__pycache__`, `.claude`, `.codex`, `.omx`, `docs`, `tests`, `hosts`; replace root `hosts/` with the two fixture profiles. |
 | RISK-0004 | A bash-4 construct slips in that the lint does not list | `bash -n` plus the documented rule table; a real bash 3.2 run stays a manual check on macOS. |
 | RISK-0005 | Tests couple to message wording that is not in the contract | Assert on exit codes and contract substrings only; wording assertions go through `contracts/cli.md`. |
 | RISK-0006 | Suite slows down as cases grow | One tree copy per case (~122 files); keep cases independent, no sleeps. |
-| RISK-0007 | A host profile gains a `${VAR}` reference, breaking every suite run | Assumption A-4; the failure is loud (exit 2) and names the variable. |
+| RISK-0007 | A fixture host profile gains a `${VAR}` reference, breaking the suite | Assumption A-4; the failure is loud (exit 2) and names the variable. |
 | RISK-0008 | A product change makes a test stale but green (weak assertion) | Traceability table names the contract row each case checks; review the test with the contract diff. |

@@ -99,7 +99,9 @@ class LinkCases(harness.SandboxTestCase):
     def test_t0071_two_tools_link_two_trees(self) -> None:
         """T-0071: `link claude,codex` builds both trees and no opencode one."""
         sandbox = self.sandbox()
-        result = sandbox.run(["setup", "link", "claude,codex", "--host", "nixlab"])
+        result = sandbox.run(
+            ["setup", "link", "claude,codex", "--host", fixtures.HOST_NAME]
+        )
         self.assertExit(result, 0)
         for path in (
             CLAUDE_TARGET,

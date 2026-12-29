@@ -1,0 +1,62 @@
+// Test host profile: other.
+//
+// Second fixture profile owned by the test suite. `tests/harness.py` copies it
+// to <sb>/repo/hosts/other.jsonc in every sandbox. Its provider and model IDs
+// differ from fixture.jsonc, so a case can tell which host was rendered.
+
+{
+  // Merged into opencode/opencode.jsonc.
+  "opencode": {
+    "model": "other-provider/other-model:latest",
+    "provider": {
+      "other-provider": {
+        "npm": "@ai-sdk/openai-compatible",
+        "name": "Other Provider",
+        "options": {
+          "baseURL": "http://127.0.0.1:18081/v1"
+        },
+        "models": {
+          "other-model:latest": {
+            "name": "OTHER: Model",
+            "tool_call": true,
+            "reasoning": true,
+            "limit": { "context": 65536, "output": 4096 }
+          }
+        }
+      }
+    },
+    "policies": [
+      { "action": "provider.use", "resource": "*", "effect": "deny" },
+      { "action": "provider.use", "resource": "other-provider", "effect": "allow" }
+    ]
+  },
+
+  // Deep-merged into the `env` block of claude/settings.json.
+  "claude": {
+    "env": {
+      "ANTHROPIC_AUTH_TOKEN": "other-token",
+      "ANTHROPIC_API_KEY": "",
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:18081",
+      "ANTHROPIC_DEFAULT_HAIKU_MODEL": "other-model:latest",
+      "ANTHROPIC_DEFAULT_SONNET_MODEL": "other-model:latest",
+      "ANTHROPIC_DEFAULT_OPUS_MODEL": "other-model:latest",
+      "ANTHROPIC_DEFAULT_FABLE_MODEL": "other-model:latest",
+      "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "65536"
+    }
+  },
+
+  // Scalars replace the @@HOST_SCALARS@@ marker in codex/config.toml.
+  "codex": {
+    "model": "other-model:latest",
+    "model_provider": "other-gateway",
+    "model_context_window": 65536,
+    "model_auto_compact_token_limit": 50000,
+    "model_providers": {
+      "other-gateway": {
+        "name": "Other gateway",
+        "base_url": "http://127.0.0.1:18081/v1",
+        "wire_api": "chat"
+      }
+    }
+  }
+}

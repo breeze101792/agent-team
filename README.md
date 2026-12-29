@@ -186,24 +186,24 @@ without installing a newer bash. Keep it that way: no `declare -A`, no
 
 ```bash
 # link one tool, naming the host profile that supplies the model provider
-bash setup.sh link opencode --host nixlab
+bash setup.sh link opencode --host homelab
 
 # link several, or all
-bash setup.sh link opencode,claude,codex --host nixlab
+bash setup.sh link opencode,claude,codex --host homelab
 
 # render just the three config files, or one host profile
-bash setup.sh render --host nixlab
+bash setup.sh render --host homelab
 
 # preview without changing anything, or check for drift
-bash setup.sh link codex --dry-run --host nixlab
-bash setup.sh render --check --host nixlab
+bash setup.sh link codex --dry-run --host homelab
+bash setup.sh render --check --host homelab
 
 # install only one skill group, or several
-bash setup.sh link --group core --host nixlab
-bash setup.sh link --group core,web --host nixlab
+bash setup.sh link --group core --host homelab
+bash setup.sh link --group core,web --host homelab
 
 # pull the host profile's ollama models, then link
-bash setup.sh all --host nixlab
+bash setup.sh all --host homelab
 
 # check the Claude Code and Codex mirrors against the opencode source
 bash setup.sh sync
@@ -217,15 +217,15 @@ bash setup.sh sync audit
 
 # interactive setup: pick host, tools, groups, and mode; review the command; run it
 bash setup.sh
-bash setup.sh ui --host nixlab
+bash setup.sh ui --host homelab
 
 # print the commands the wizard would offer, then exit (needs no terminal)
-bash setup.sh ui --host nixlab --print-plan
+bash setup.sh ui --host homelab --print-plan
 ```
 
 Run `bash setup.sh` with no arguments on a terminal and it opens the setup UI.
 With a pipe, a redirect, or any flag or command word it still runs `all`, so
-scripts and `setup.sh --host nixlab --dry-run` keep their old meaning. The UI
+scripts and `setup.sh --host homelab --dry-run` keep their old meaning. The UI
 is a three-screen menu (choices, review, run) in bash: a framed, coloured
 full-screen view, no Python, no extra package. It composes the same `link`/`render`/
 `pull`/`all`/`render --check` command you would type, shows it, then runs it in
@@ -249,7 +249,7 @@ belongs to another tool's format — `mode` or `permission` in a Claude Code
 mirror — and a `model` key or a model ID. No agent file pins a model; the host
 profile supplies it.
 
-`HOST_PROFILE=nixlab` replaces `--host nixlab` on every command. A render with
+`HOST_PROFILE=homelab` replaces `--host homelab` on every command. A render with
 no host over a machine that already has a host profile installed is refused
 (exit 2): a forgotten `--host` must not strip the provider out of a working
 setup. Pass `--host none` to downgrade on purpose.

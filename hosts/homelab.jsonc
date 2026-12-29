@@ -1,9 +1,9 @@
-// Host profile: nixlab.
+// Host profile: homelab.
 //
 // This file holds everything that is specific to one machine: model provider
 // endpoints, the concrete model IDs, and the model that each tool should use.
 // The general files under opencode/, claude/, and codex/ hold no provider and
-// no model. `setup.sh render --host nixlab` composes the two and installs the
+// no model. `setup.sh render --host homelab` composes the two and installs the
 // result into each tool's config folder.
 //
 // Keys are each tool's own config keys, verbatim. A key the tool does not
@@ -12,9 +12,7 @@
 {
   // Ollama models `setup.sh pull` fetches on this host.
   "pull": [
-    "deepseek-v4.1-flash:1214-cloud",
-    "glm-5.3:cloud",
-    "glm-5.3-flash:cloud"
+    "deepseek-v4.1-flash:1214-cloud"
   ],
 
   // Merged into opencode/opencode.jsonc.
@@ -34,13 +32,6 @@
             "tool_call": true,
             "reasoning": true,
             "limit": { "context": 1048576, "output": 32768 }
-          },
-          "glm-5.3-flash:cloud": {
-            "name": "OLLAMA NAS: GLM 5.3 Flash",
-            "attachment": true,
-            "tool_call": true,
-            "reasoning": true,
-            "limit": { "context": 1000000, "output": 131072 }
           },
           "qwen3.8:latest": {
             "name": "OLLAMA NAS: Qwen 3.8",
@@ -123,9 +114,9 @@
       "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-v4.1-flash:1214-cloud",
       "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-v4.1-flash:1214-cloud",
       "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-v4.1-flash:1214-cloud",
-      "ANTHROPIC_DEFAULT_FABLE_MODEL": "glm-5.3:cloud",
-      // 512000 for minimax-m3, 950000 for glm-5.3: pick what the routed model
-      // actually reports, or Claude Code compacts at the wrong point.
+      "ANTHROPIC_DEFAULT_FABLE_MODEL": "deepseek-v4.1-flash:1214-cloud",
+      // Pick what the routed model actually reports, or Claude Code compacts at
+      // the wrong point.
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "512000"
     }
   },

@@ -52,7 +52,16 @@ CLAUDE_MARKER_KEY = "_generated"
 
 RENDER_HELPER = "repo/scripts/render-configs.py"
 SYNC_HELPER = "repo/scripts/sync-agents.py"
-NIXLAB_PROFILE = "repo/hosts/nixlab.jsonc"
+
+# -- fixture host profiles ------------------------------------------------
+
+HOST_NAME = "fixture"
+OTHER_HOST_NAME = "other"
+HOST_PROFILE = f"repo/hosts/{HOST_NAME}.jsonc"
+HOST_PROVIDER = "fixture-provider"
+OTHER_PROVIDER = "other-provider"
+HOST_MODEL = "fixture-model-alpha:13b"
+
 OLLAMA_LOG = "ollama.log"
 OPENCODE_LOG = "opencode.log"
 VERIFY_ARGV = "debug config --standalone --print-logs"

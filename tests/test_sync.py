@@ -19,7 +19,7 @@ DRIFT_LINE = "\nA hand edit that the other copy does not carry.\n"
 CODEX_DRIFT_LINE = "A hand edit that the other copy does not carry."
 FOREIGN_KEY = "mode: primary"
 MODEL_KEY_LINE = 'model = "x"\n'
-HOST_MODEL = "glm-5.3:cloud"
+HOST_MODEL = fixtures.HOST_MODEL
 LEAK_TEXT = "`task` tool"
 FENCE = "---"
 CODEX_OPEN = 'developer_instructions = """'

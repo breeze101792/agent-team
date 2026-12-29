@@ -9,7 +9,7 @@ Nothing persists between cases.
 | Path | Kind | Content |
 | --- | --- | --- |
 | `<sb>/.sandbox` | file | ownership marker written by `create()`; `close()` refuses to remove a root without it |
-| `<sb>/repo/` | directory | working-tree copy: all files except root-level `.git`, `.claude`, `.codex`, `.omx`, `.ui-state`, `docs`, `tests`, and any `__pycache__` directory at any depth. Exclusions are anchored: `codex/skills/docs` is kept |
+| `<sb>/repo/` | directory | working-tree copy: all files except root-level `.git`, `.claude`, `.codex`, `.omx`, `.ui-state`, `docs`, `hosts`, `tests`, and any `__pycache__` directory at any depth. Exclusions are anchored: `codex/skills/docs` is kept. `repo/hosts/` is then created with only `fixture.jsonc` and `other.jsonc` copied from `tests/profiles/` |
 | `<sb>/home/` | directory | `HOME` for every command; targets land at `home/.config/opencode/`, `home/.claude/`, `home/.codex/`, `home/.agents/skills/` |
 | `<sb>/bin/` | directory | the requested fakes only: `ollama` (0755), `opencode` (0755) |
 | `<sb>/tools/` | directory | symlinks to the resolved host paths of the fixed tool set A-5 |
@@ -22,9 +22,12 @@ Nothing persists between cases.
 The copy excludes `.git` so no case can touch repository history, excludes the
 per-machine tool directories (`.claude`, `.codex`, `.omx`) because they are not
 part of the product, excludes the UI's remembered selection (`.ui-state`) so a
-developer's last pick never seeds a case, and excludes root `docs/` and `tests/`
-to keep the copy small. It includes uncommitted edits and untracked files under
-the copied directories.
+developer's last pick never seeds a case, excludes root `docs/` and `tests/`
+to keep the copy small, and excludes the user's root `hosts/` so repository
+host-profile edits cannot affect a case. `create()` then writes
+`<sb>/repo/hosts/` with only `tests/profiles/fixture.jsonc` and
+`tests/profiles/other.jsonc`. It includes uncommitted edits and untracked files
+under the copied directories.
 
 ## Closed environment
 
@@ -81,5 +84,10 @@ run that creates and removes a temporary file inside the sandbox is a failure.
 - Test case IDs: `T-NNNN`, grouped in blocks of 10 by area (see
   `testing/cases.md`).
 - Fixtures are created inside a case from the copied tree; there are no shared
-  fixture files on disk except the two fakes.
-- A host profile created by a case lives at `<sb>/repo/hosts/<name>.jsonc`.
+  fixture files on disk except the two fakes and the two fixture host profiles
+  under `tests/profiles/`.
+- The sandbox's host profiles are `tests/profiles/fixture.jsonc` and
+  `tests/profiles/other.jsonc`, copied to `<sb>/repo/hosts/fixture.jsonc` and
+  `<sb>/repo/hosts/other.jsonc` by `create()`.
+- A host profile created by a case lives at `<sb>/repo/hosts/<name>.jsonc`,
+  beside the two fixture profiles.

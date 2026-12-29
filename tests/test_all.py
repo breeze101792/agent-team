@@ -16,11 +16,11 @@ class AllCases(harness.SandboxTestCase):
         """T-0130: `all --host` pulls every model, then links and renders opencode."""
         sandbox = self.sandbox()
         expected = fixtures.pull_entries(
-            sandbox.read_text(fixtures.NIXLAB_PROFILE)
+            sandbox.read_text(fixtures.HOST_PROFILE)
         )
-        self.assertTrue(expected, "the nixlab profile names no model")
+        self.assertTrue(expected, "the fixture profile names no model")
         result = sandbox.run(
-            ["setup", "all", "--host", "nixlab"],
+            ["setup", "all", "--host", fixtures.HOST_NAME],
             env={"FAKE_OLLAMA_LOG": str(sandbox.path(fixtures.OLLAMA_LOG))},
         )
         self.assertExit(result, 0)
@@ -42,7 +42,7 @@ class AllCases(harness.SandboxTestCase):
         sandbox = self.sandbox()
         before = sandbox.snapshot()
         result = sandbox.run(
-            ["setup", "all", "--host", "nixlab", "--dry-run"],
+            ["setup", "all", "--host", fixtures.HOST_NAME, "--dry-run"],
             env={"FAKE_OLLAMA_LOG": str(sandbox.path(fixtures.OLLAMA_LOG))},
         )
         self.assertExit(result, 0)
@@ -74,7 +74,7 @@ class RealVerifyCases(harness.SandboxTestCase):
         sandbox = self.sandbox(fakes=("ollama",))
         sandbox.sanction_host_fake(REAL_AGENT, binary)
         before = sandbox.snapshot()
-        result = sandbox.run(["render", "--host", "nixlab", "--verify"])
+        result = sandbox.run(["render", "--host", fixtures.HOST_NAME, "--verify"])
         self.assertExit(result, 0)
         self.assertOnStdout("verified", result)
         sandbox.assert_unchanged(before)

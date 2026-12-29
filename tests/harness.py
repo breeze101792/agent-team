@@ -1,10 +1,11 @@
 """MOD-0001 — sandbox harness for the black-box end-to-end suite.
 
-One `Sandbox` per test case: a temporary directory holding a copy of the working
-tree, a throwaway `HOME`, the requested fake binaries, symlinks to the fixed
-host tool set, and a `TMPDIR`. Every command runs with a closed environment, so
-no case can reach the real `HOME`, the real working tree, or a real
-`ollama`/`opencode`.
+One `Sandbox` per test case: a temporary directory holding a copy of the
+working tree whose `hosts/` directory carries only the fixture profiles from
+`tests/profiles/`, a throwaway `HOME`, the requested fake binaries, symlinks
+to the fixed host tool set, and a `TMPDIR`. Every command runs with a closed
+environment, so no case can reach the real `HOME`, the real working tree, or a
+real `ollama`/`opencode`.
 
 See `docs/architecture/modules/harness.md` and
 `docs/architecture/data-model.md`.
@@ -30,6 +31,9 @@ from typing import Mapping, Sequence
 TESTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TESTS_DIR.parent
 FAKES_DIR = TESTS_DIR / "fakes"
+PROFILES_DIR = TESTS_DIR / "profiles"
+FIXTURE_PROFILES = ("fixture.jsonc", "other.jsonc")
+HOSTS_DIR = "hosts"
 
 # A-5: the only external commands the scripts call.
 TOOL_NAMES = (
@@ -59,9 +63,19 @@ ENV_FILE = "env.json"
 SANDBOX_CUSTOM = "custom_llm"
 SNAPSHOT_ROOTS = (SANDBOX_HOME, SANDBOX_REPO, SANDBOX_BIN, SANDBOX_CUSTOM)
 
-# Root-anchored copy exclusions: `codex/skills/docs` is kept.
+# Root-anchored copy exclusions: `codex/skills/docs` is kept, and root `hosts/`
+# is replaced by the fixture profiles under `tests/profiles/`.
 ROOT_EXCLUDES = frozenset(
-    {".git", ".claude", ".codex", ".omx", ".ui-state", "docs", "tests"}
+    {
+        ".git",
+        ".claude",
+        ".codex",
+        ".omx",
+        ".ui-state",
+        "docs",
+        "tests",
+        HOSTS_DIR,
+    }
 )
 CACHE_DIR = "__pycache__"
 
@@ -276,6 +290,13 @@ class Sandbox:
                 ignore=_copy_ignore,
                 symlinks=True,
             )
+            sandbox_hosts = root / SANDBOX_REPO / HOSTS_DIR
+            sandbox_hosts.mkdir()
+            for name in FIXTURE_PROFILES:
+                profile = PROFILES_DIR / name
+                if not profile.is_file():
+                    raise HarnessError(f"fixture host profile missing: {profile}")
+                shutil.copyfile(profile, sandbox_hosts / name)
             for name in fakes:
                 destination = root / SANDBOX_BIN / name
                 shutil.copyfile(FAKES_DIR / name, destination)

@@ -130,7 +130,7 @@ group table is ignored for that field, and the default above applies.
 ║  claude-worker · review                                                      ║
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║   $ bash /repo/setup.sh link                                                 ║
-║    opencode,claude,codex --host nixlab --group core                          ║
+║    opencode,claude,codex --host homelab --group core                         ║
 ║                                                                              ║
 ║  ! skills outside the selected groups will be unlinked                       ║
 ║                                                                              ║
@@ -159,7 +159,7 @@ command, then the child's output directly on the terminal. Nothing is captured.
 
 ```
 ── run ────────────────────────────────────────────────────────────────
-  $ bash /repo/setup.sh link opencode,claude --host nixlab --group core
+  $ bash /repo/setup.sh link opencode,claude --host homelab --group core
 
   [child output]
 

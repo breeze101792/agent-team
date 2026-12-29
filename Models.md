@@ -27,9 +27,9 @@ definition works across opencode, Claude Code, and Codex.
 These are requirements, not picks: they say which kind of session model suits
 each profile. Which concrete model satisfies it is the host's business.
 
-- **`deep`** — strongest reasoning; slow is acceptable. On `nixlab` that is
-  `ollama/glm-5.3-flash:cloud`, the largest reasoning model on the NAS.
-- **`fast`** — low latency and cheap. On `nixlab` the host profile's default,
+- **`deep`** — strongest reasoning; slow is acceptable. On `homelab` that is
+  `ollama/deepseek-v4.1-flash:1214-cloud`.
+- **`fast`** — low latency and cheap. On `homelab` the host profile's default,
   `ollama/deepseek-v4.1-flash:1214-cloud`, covers it.
 - **`vision`** — `fast` plus a hard requirement for image input. It exists as a
   guard: if the session model is a text-only one, the pick is visibly wrong

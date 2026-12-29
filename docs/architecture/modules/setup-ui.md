@@ -115,7 +115,7 @@ One `key=value` line per field, read with `while IFS= read -r` and `case`, never
 `sourced`. Keys in write order, newline-terminated; a trailing final newline is
 written.
 
-    host=nixlab
+    host=homelab
     tools=opencode,claude
     groups=core,web
 
@@ -181,7 +181,7 @@ Non-interactive, read-only, needs no TTY. Prints the command line for every
 selectable mode, one per line, in mode order, each as
 `bash <repo>/setup.sh <words>`; modes unavailable for the seed are omitted.
 Seeds apply exactly as in the picker, so `SKILL_GROUP=web` dumps `--group web`,
-`--host nixlab` dumps `--host nixlab`, and an unseeded plan carries
+`--host homelab` dumps `--host homelab`, and an unseeded plan carries
 `--group core` and only the detected tools. Exit 0. Exit 1 on a bad seed, exit 2
 on a failed discovery or an invalid word. The suite takes each line, splits it
 on whitespace, and **runs it in the sandbox** — the dump is only useful if it is

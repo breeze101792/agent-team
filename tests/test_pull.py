@@ -8,21 +8,22 @@ EMPTY_PROFILE = "repo/hosts/empty.jsonc"
 BAD_PROFILE = "repo/hosts/bad.jsonc"
 BAD_PROFILE_BODY = '{\n  "bogus": 1\n}\n'
 FAIL_STATUS = 7
+HOST = fixtures.HOST_NAME
 
 
-def nixlab_models(sandbox: harness.Sandbox) -> list[str]:
-    """The `pull` list of the checked-in nixlab profile, in order."""
-    return fixtures.pull_entries(sandbox.read_text(fixtures.NIXLAB_PROFILE))
+def fixture_models(sandbox: harness.Sandbox) -> list[str]:
+    """The `pull` list of the fixture profile, in order."""
+    return fixtures.pull_entries(sandbox.read_text(fixtures.HOST_PROFILE))
 
 
 class PullCases(harness.SandboxTestCase):
     def test_t0030_pull_calls_the_fake_once_per_model(self) -> None:
         """T-0030: `pull --host` records one `pull <model>` line per model, in order."""
         sandbox = self.sandbox(fakes=("ollama",))
-        expected = nixlab_models(sandbox)
-        self.assertTrue(expected, "the nixlab profile names no model")
+        expected = fixture_models(sandbox)
+        self.assertTrue(expected, "the fixture profile names no model")
         result = sandbox.run(
-            ["setup", "pull", "--host", "nixlab"],
+            ["setup", "pull", "--host", HOST],
             env={"FAKE_OLLAMA_LOG": str(sandbox.path(fixtures.OLLAMA_LOG))},
         )
         self.assertExit(result, 0)
@@ -48,11 +49,11 @@ class PullCases(harness.SandboxTestCase):
     def test_t0032_pull_dry_run_lists_models_and_writes_nothing(self) -> None:
         """T-0032: `pull --dry-run` lists each model and calls no fake."""
         sandbox = self.sandbox(fakes=("ollama",))
-        expected = nixlab_models(sandbox)
-        self.assertTrue(expected, "the nixlab profile names no model")
+        expected = fixture_models(sandbox)
+        self.assertTrue(expected, "the fixture profile names no model")
         before = sandbox.snapshot()
         result = sandbox.run(
-            ["setup", "pull", "--host", "nixlab", "--dry-run"],
+            ["setup", "pull", "--host", HOST, "--dry-run"],
             env={"FAKE_OLLAMA_LOG": str(sandbox.path(fixtures.OLLAMA_LOG))},
         )
         self.assertExit(result, 0)
@@ -64,7 +65,7 @@ class PullCases(harness.SandboxTestCase):
     def test_t0033_pull_without_ollama_fails(self) -> None:
         """T-0033: no `ollama` on PATH is a usage error naming both."""
         sandbox = self.sandbox(fakes=("opencode",))
-        result = sandbox.run(["setup", "pull", "--host", "nixlab"])
+        result = sandbox.run(["setup", "pull", "--host", HOST])
         self.assertExit(result, 1)
         self.assertOnStderr("ollama", result)
         self.assertOnStderr("PATH", result)
@@ -84,7 +85,7 @@ class PullCases(harness.SandboxTestCase):
         """T-0035: a failing `ollama pull` aborts `all` with the fake's status."""
         sandbox = self.sandbox(fakes=("ollama", "opencode"))
         result = sandbox.run(
-            ["setup", "all", "--host", "nixlab"],
+            ["setup", "all", "--host", HOST],
             env={"FAKE_OLLAMA_FAIL": str(FAIL_STATUS)},
         )
         self.assertExit(result, FAIL_STATUS)
@@ -102,7 +103,7 @@ class PullCases(harness.SandboxTestCase):
         """T-0037: a missing render helper exits 1 for `pull` and for `render`."""
         sandbox = self.sandbox(fakes=("ollama", "opencode"))
         sandbox.remove(fixtures.RENDER_HELPER)
-        pulled = sandbox.run(["setup", "pull", "--host", "nixlab"])
+        pulled = sandbox.run(["setup", "pull", "--host", HOST])
         self.assertExit(pulled, 1)
         self.assertOnStderr("Render helper not found", pulled)
         rendered = sandbox.run(["setup", "render"])

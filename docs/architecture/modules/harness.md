@@ -36,8 +36,8 @@ never imports a case module.
 | Purpose | build the sandbox tree described in `architecture/data-model.md` |
 | Parameters | `fakes`: names from `{"ollama", "opencode"}` to install into `<sb>/bin`; `env`: extra environment entries |
 | Returns | a ready `Sandbox` |
-| Preconditions | the repository root is found from `tests/__file__`; the fakes exist in `tests/fakes/`; every tool in A-5 resolves on the host |
-| Postconditions | a marker file `.sandbox` exists at the root; `repo/` is a working-tree copy, excluding root-level `.git`, `.claude`, `.codex`, `.omx`, `docs`, `tests`, and every `__pycache__` directory at any depth — a nested `docs` or `skills/docs` is kept; `home/`, `bin/`, `tools/`, `tmp/` exist; a fake not named in `fakes` is absent from `bin/` |
+| Preconditions | the repository root is found from `tests/__file__`; the fakes exist in `tests/fakes/`; the fixture host profiles exist in `tests/profiles/`; every tool in A-5 resolves on the host |
+| Postconditions | a marker file `.sandbox` exists at the root; `repo/` is a working-tree copy, excluding root-level `.git`, `.claude`, `.codex`, `.omx`, `.ui-state`, `docs`, `tests`, `hosts`, and every `__pycache__` directory at any depth — a nested `docs` or `skills/docs` is kept; `repo/hosts/` is created with only `fixture.jsonc` and `other.jsonc`, copied from `tests/profiles/`; `home/`, `bin/`, `tools/`, `tmp/` exist; a fake not named in `fakes` is absent from `bin/` |
 | Side effects | creates exactly one temporary directory |
 | Context | single-threaded, called in `setUp` |
 | Timing | under 100 ms for the 122-file tree |
@@ -50,7 +50,7 @@ never imports a case module.
 | Field | Content |
 | --- | --- |
 | Purpose | run one of the subject entry points inside the sandbox |
-| Parameters | `argv`: program key first, then its arguments — `["setup", "render", "--host", "nixlab"]`, `["render", "--host", "nixlab", "codex"]`, `["sync", "audit"]`, `["bash", "-n", "setup.sh"]`; `env`: per-run overrides merged over the sandbox env, value `None` removes a key; `timeout` in seconds |
+| Parameters | `argv`: program key first, then its arguments — `["setup", "render", "--host", "fixture"]`, `["render", "--host", "fixture", "codex"]`, `["sync", "audit"]`, `["bash", "-n", "setup.sh"]`; `env`: per-run overrides merged over the sandbox env, value `None` removes a key; `timeout` in seconds |
 | Returns | `RunResult(argv, cwd, returncode, stdout, stderr)`; a timeout raises `HarnessError` |
 | Preconditions | every guard in Invariants passes |
 | Postconditions | process exited; no process left behind; logs under `<sb>/` updated by the fakes |
@@ -185,6 +185,8 @@ to `run(env=...)` or re-create the sandbox with it.
 
 - `tests/fakes/ollama`, `tests/fakes/opencode` as files (MOD-0002 provides
   them). The harness copies them and sets 0755.
+- `tests/profiles/fixture.jsonc`, `tests/profiles/other.jsonc` as files. The
+  harness copies them into `repo/hosts/`.
 - Host executables listed in A-5, resolved by name.
 
 ## OWNS
@@ -218,6 +220,7 @@ skippable failure.
 | `sanction_host_fake()` without `RUN_REAL_VERIFY=1` | `HarnessError` |
 | `close()` on a root with no `.sandbox` marker | `HarnessError`; the root is not removed |
 | requested fake missing from `tests/fakes/` | `HarnessError` at `create()` |
+| fixture profile missing from `tests/profiles/` | `HarnessError` at `create()` |
 | an A-5 tool missing on the host | `HarnessError` at `create()` naming the tool |
 | `path()`/`read_text()`/`write_text()` escapes the sandbox | `HarnessError` |
 | `run()` exceeds `timeout` | `HarnessError`; the child process group is killed |
@@ -237,7 +240,7 @@ failure unless `KEEP_SANDBOX=1`. No global state.
 | Clause | Proof | Test |
 | --- | --- | --- |
 | Guards reject a real home and a host PATH entry | host case | T-0005, T-0006 |
-| Copy reflects the working tree, excludes `.git`, `__pycache__` | host case | T-0004 |
+| Copy reflects the working tree, excludes `.git`, `__pycache__`, and the user's `hosts/`, and carries only the two fixture profiles | host case | T-0004 |
 | `run()` captures exit code, stdout, stderr | host case | T-0008 |
 | `snapshot()` detects a changed byte, mode, mtime, new or removed path | host case | T-0007 |
 | Fixture writes cannot escape the sandbox | host case | T-0006 |

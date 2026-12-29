@@ -11,6 +11,9 @@ tests/
 ├── fakes/
 │   ├── ollama          MOD-0002  records `pull` argv
 │   └── opencode        MOD-0002  emulates verification outcomes
+├── profiles/
+│   ├── fixture.jsonc   fixture host profile copied into every sandbox
+│   └── other.jsonc     second fixture host profile, distinct provider
 ├── test_parse.py       cases: argument parsing, host/group selection
 ├── test_pull.py        cases: pull
 ├── test_render.py      cases: render and render-configs.py CLI
@@ -27,6 +30,7 @@ Dependency direction, acyclic:
 ```
 test_*.py ──► harness.py ──► fakes/ (copied or linked into the sandbox)
                  │
+                 ├──► profiles/ (copied into repo/hosts/)
 compat.py ◄──────┘  (test_compat.py uses compat.py and harness.py)
 ```
 
@@ -37,12 +41,14 @@ as executables on `PATH`, and reach the sandbox only through `HOME`, cwd and
 ## Data flow of one case
 
 1. The case asks the harness for a `Sandbox`.
-2. `Sandbox.create()` makes `repo/`, `home/`, `bin/`, `tools/`, `tmp/`, copies
-   the working tree to `repo/`, copies the requested fakes into `bin/`, and
-   symlinks the fixed system tool set into `tools/`.
+2. `Sandbox.create()` makes `repo/`, `home/`, `bin/`, `tools/`, `tmp/`,
+   copies the working tree to `repo/` without the user's `hosts/`, creates
+   `repo/hosts/` with only `tests/profiles/{fixture,other}.jsonc`, copies
+   the requested fakes into `bin/`, and symlinks the fixed system tool set
+   into `tools/`.
 3. The case optionally mutates `repo/` (edit a general source, inject a foreign
    key into a mirror, add a host profile).
-4. `sandbox.run(["link", "opencode", "--host", "nixlab"])` checks the guards,
+4. `sandbox.run(["link", "opencode", "--host", "fixture"])` checks the guards,
    builds the closed environment, runs `bash setup.sh …` with `cwd=repo`, and
    returns a `RunResult`.
 5. The case asserts on `RunResult` and on the sandbox tree, using

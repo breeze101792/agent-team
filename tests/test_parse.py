@@ -21,7 +21,14 @@ class ParseCases(harness.SandboxTestCase):
     def test_t0012_second_host_flag_is_an_error(self) -> None:
         """T-0012: a second `--host` is refused."""
         result = self.sandbox().run(
-            ["setup", "render", "--host", "nixlab", "--host", "ollama"]
+            [
+                "setup",
+                "render",
+                "--host",
+                fixtures.HOST_NAME,
+                "--host",
+                fixtures.OTHER_HOST_NAME,
+            ]
         )
         self.assertExit(result, 1)
         self.assertOnStderr("extra --host", result)
@@ -52,8 +59,10 @@ class ParseCases(harness.SandboxTestCase):
         """T-0016: `--host=N` and `--host N` install the same bytes."""
         spaced = self.sandbox()
         joined = self.sandbox()
-        first = spaced.run(["setup", "render", "--host", "nixlab"])
-        second = joined.run(["setup", "render", "--host=nixlab"])
+        first = spaced.run(["setup", "render", "--host", fixtures.HOST_NAME])
+        second = joined.run(
+            ["setup", "render", f"--host={fixtures.HOST_NAME}"]
+        )
         self.assertExit(first, 0)
         self.assertExit(second, 0)
         for target in fixtures.TARGETS:
@@ -65,18 +74,20 @@ class ParseCases(harness.SandboxTestCase):
 
     def test_t0017_host_flag_beats_the_environment(self) -> None:
         """T-0017: `HOST_PROFILE` selects the host and `--host` overrides it."""
-        sandbox = self.sandbox(env={"HOST_PROFILE": "nixlab"})
+        sandbox = self.sandbox(env={"HOST_PROFILE": fixtures.HOST_NAME})
         from_env = sandbox.run(["setup", "render"])
         self.assertExit(from_env, 0)
         installed = sandbox.read_text(fixtures.OPENCODE_TARGET)
-        self.assertIn("macllama", installed, from_env.describe())
-        self.assertNotIn("ollama-local", installed, from_env.describe())
+        self.assertIn(fixtures.HOST_PROVIDER, installed, from_env.describe())
+        self.assertNotIn(fixtures.OTHER_PROVIDER, installed, from_env.describe())
 
-        from_flag = sandbox.run(["setup", "render", "--host", "ollama"])
+        from_flag = sandbox.run(
+            ["setup", "render", "--host", fixtures.OTHER_HOST_NAME]
+        )
         self.assertExit(from_flag, 0)
         replaced = sandbox.read_text(fixtures.OPENCODE_TARGET)
-        self.assertIn("ollama-local", replaced, from_flag.describe())
-        self.assertNotIn("macllama", replaced, from_flag.describe())
+        self.assertIn(fixtures.OTHER_PROVIDER, replaced, from_flag.describe())
+        self.assertNotIn(fixtures.HOST_PROVIDER, replaced, from_flag.describe())
 
     def test_t0018_skill_group_env_and_flag(self) -> None:
         """T-0018: `SKILL_GROUP` selects the group, and `--group` overrides it."""
@@ -148,7 +159,9 @@ class ParseCases(harness.SandboxTestCase):
     def test_t0023_check_wins_over_dry_run(self) -> None:
         """T-0023: `--dry-run --check` reports drift, exits 1, writes nothing."""
         sandbox = self.sandbox()
-        installed = sandbox.run(["setup", "render", "--host", "nixlab"])
+        installed = sandbox.run(
+            ["setup", "render", "--host", fixtures.HOST_NAME]
+        )
         self.assertExit(installed, 0)
         sandbox.write_text(
             fixtures.OPENCODE_SOURCE,
@@ -158,7 +171,14 @@ class ParseCases(harness.SandboxTestCase):
         )
         before = sandbox.snapshot()
         result = sandbox.run(
-            ["setup", "render", "--host", "nixlab", "--dry-run", "--check"]
+            [
+                "setup",
+                "render",
+                "--host",
+                fixtures.HOST_NAME,
+                "--dry-run",
+                "--check",
+            ]
         )
         self.assertExit(result, 1)
         sandbox.assert_unchanged(before)
