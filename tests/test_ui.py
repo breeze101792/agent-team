@@ -246,6 +246,23 @@ if [[ "${1:-}" == "list-hosts" ]]; then
 fi
 exec bash "$here/setup-real.sh" "$@"
 """
+# Section O: custom skills listed in the picker (T-0250…T-0252).
+CUSTOM_SKILLS_DIR = "custom_llm/skills"
+CUSTOM_SKILL_ONE = "one"
+CUSTOM_SKILL_TWO = "two"
+CUSTOM_GROUP_ROW = "custom (custom_llm)"
+CUSTOM_SKILLS_MESSAGE = "list-custom-skills failed; cannot build the custom skill table"
+CUSTOM_SKILLS_STDERR = "list-custom-skills probe failed"
+CUSTOM_SKILLS_FAIL_SHIM = """here="."
+case "$0" in
+  */*) here="${0%/*}" ;;
+esac
+if [[ "${1:-}" == "list-custom-skills" ]]; then
+  printf '%s\\n' "list-custom-skills probe failed" >&2
+  exit 3
+fi
+exec bash "$here/setup-real.sh" "$@"
+"""
 
 
 def children(sandbox: harness.Sandbox, relpath: str) -> list[str]:
@@ -1933,6 +1950,99 @@ class UiCases(harness.SandboxTestCase):
             self.assertEqual(
                 self.flag_value(words, HOST_FLAG), SOLO_HOST, words
             )
+
+    # -- custom skills in the picker (T-0250…T-0252) --------------------
+
+    def test_t0250_list_custom_skills_prints_sorted_names(self) -> None:
+        """T-0250: list-custom-skills prints skill dirs sorted; none without overlay."""
+        sandbox = self.sandbox()
+        sandbox.write_text(f"{CUSTOM_SKILLS_DIR}/{CUSTOM_SKILL_ONE}/SKILL.md", "x\n")
+        sandbox.write_text(f"{CUSTOM_SKILLS_DIR}/{CUSTOM_SKILL_TWO}/SKILL.md", "x\n")
+        sandbox.write_text(f"{CUSTOM_SKILLS_DIR}/.hidden/SKILL.md", "x\n")
+        sandbox.write_text(f"{CUSTOM_SKILLS_DIR}/note.txt", "x\n")
+        before = sandbox.snapshot()
+        result = sandbox.run(["setup", "list-custom-skills"])
+        self.assertExit(result, 0)
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [CUSTOM_SKILL_ONE, CUSTOM_SKILL_TWO],
+            result.describe(),
+        )
+        flagged = sandbox.run(
+            ["setup", "list-custom-skills", "--host", "ghost", "--group", "web"]
+        )
+        self.assertExit(flagged, 0)
+        self.assertEqual(flagged.stdout, result.stdout, flagged.describe())
+        sandbox.assert_unchanged(before)
+
+        plain = self.sandbox()
+        plain_before = plain.snapshot()
+        empty = plain.run(["setup", "list-custom-skills"])
+        self.assertExit(empty, 0)
+        self.assertEqual(empty.stdout, "", empty.describe())
+        plain.assert_unchanged(plain_before)
+
+        alt = self.sandbox()
+        alt.write_text("alt-overlay/skills/solo/SKILL.md", "x\n")
+        moved = alt.run(
+            ["setup", "list-custom-skills"],
+            env={"CUSTOM_LLM_DIR": str(alt.path("alt-overlay"))},
+        )
+        self.assertExit(moved, 0)
+        self.assertEqual(moved.stdout.splitlines(), ["solo"], moved.describe())
+
+    def test_t0251_picker_shows_a_custom_group_row(self) -> None:
+        """T-0251: Groups lists a read-only `custom (custom_llm)` row when skills exist."""
+        sandbox = self.sandbox(fakes=())
+        sandbox.write_text(f"{CUSTOM_SKILLS_DIR}/{CUSTOM_SKILL_ONE}/SKILL.md", "x\n")
+        before = sandbox.snapshot()
+        status, captured = self.run_in_a_pty(
+            sandbox,
+            ["setup", "ui"],
+            steps=(KEY_QUIT,),
+            env={"TERM": TERM_XTERM, "LC_ALL": UTF8_LOCALE},
+            timeout=PTY_STEPS_TIMEOUT,
+        )
+        report = f"pty output:\n{self.pty_text(captured)}"
+        self.assertEqual(status, 0, report)
+        screen = self.screen(captured, PTY_WINDOW)
+        joined = "\n".join(screen)
+        self.assertIn(CUSTOM_GROUP_ROW, joined, report)
+        groups_at = joined.find("Groups")
+        custom_at = joined.find(CUSTOM_GROUP_ROW)
+        run_at = joined.find("   Run")
+        self.assertTrue(groups_at >= 0, report)
+        self.assertLess(groups_at, custom_at, report)
+        self.assertLess(custom_at, run_at, report)
+        sandbox.assert_unchanged(before)
+
+        plain = self.sandbox(fakes=())
+        status, captured = self.run_in_a_pty(
+            plain,
+            ["setup", "ui"],
+            steps=(KEY_QUIT,),
+            env={"TERM": TERM_XTERM, "LC_ALL": UTF8_LOCALE},
+            timeout=PTY_STEPS_TIMEOUT,
+        )
+        report = f"pty output:\n{self.pty_text(captured)}"
+        self.assertEqual(status, 0, report)
+        self.assertNotIn(
+            CUSTOM_GROUP_ROW, "\n".join(self.screen(captured, PTY_WINDOW)), report
+        )
+
+    def test_t0252_failed_list_custom_skills_exits_2(self) -> None:
+        """T-0252: a failed list-custom-skills exits 2 with its message."""
+        sandbox = self.sandbox()
+        real = sandbox.read_text(SETUP_PATH)
+        sandbox.write_text(SETUP_REAL_PATH, real)
+        self.addCleanup(sandbox.write_text, SETUP_PATH, real)
+        sandbox.write_text(SETUP_PATH, CUSTOM_SKILLS_FAIL_SHIM)
+        before = sandbox.snapshot()
+        result = sandbox.run(["setup", "ui", "--print-plan"])
+        self.assertExit(result, 2)
+        self.assertOnStderr(CUSTOM_SKILLS_STDERR, result)
+        self.assertOnStderr(CUSTOM_SKILLS_MESSAGE, result)
+        sandbox.assert_unchanged(before)
 
     def test_t0244_failed_or_malformed_list_hosts_exits_2(self) -> None:
         """T-0244: a failed or malformed list-hosts exits 2 with its message."""

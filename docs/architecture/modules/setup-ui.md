@@ -11,9 +11,10 @@ writes is its own state file, `<repo>/.ui-state`.
 **Dependencies:** bash 3.2 builtins only — `printf`, `read`, `shopt`, arrays,
 `case`. No external command (`tput`, `clear`, `stty`, `tail`, `sed`, `realpath`
 are all absent from the closed PATH and from this script). Calls
-`bash <repo>/setup.sh list-groups` to read the group table and
-`bash <repo>/setup.sh list-hosts` to read the host table; it calls nothing
-else in the repo.
+`bash <repo>/setup.sh list-groups` to read the group table,
+`bash <repo>/setup.sh list-hosts` to read the host table, and
+`bash <repo>/setup.sh list-custom-skills` to read the overlay skill list; it
+calls nothing else in the repo.
 
 **State owned:** the mode table, the tool-name constant, the current selection
 (mode, host, tools, groups, dry run), the screen cursor, and the remembered
@@ -76,6 +77,7 @@ Rules that fix the wording:
 | hosts | `bash setup.sh list-hosts` (IF-0001): each `repo` and `custom_llm` row is a host entry; `none` is prepended first, and an ad-hoc absolute-path seed is appended last if it matches no row (see "Host entries") | `list-hosts` order |
 | tools | `UI_TOOLS=(opencode claude codex)` | fixed |
 | groups | `bash setup.sh list-groups`, first field of every row except the `all` row | printed order |
+| custom skills | `bash setup.sh list-custom-skills`, one name per non-empty line; a failed call exits 2 with `list-custom-skills failed; cannot build the custom skill table`; an empty list is valid and omits the section | printed order |
 | detected tools | `command -v <tool>` (a bash builtin) or `<home>/.config/opencode`, `<home>/.claude`, `<home>/.codex` present | tool order |
 
 Tool names are restated here because `resolve_tool` is a `case` and cannot be
@@ -321,6 +323,7 @@ script writes nothing to the terminal, prints to stderr
 | non-TTY refuses | exit 1, no writes | T-0160 |
 | bash 3.2 construct clean | MOD-0003 extended | T-0168 |
 | host table comes from `list-hosts`; origin labels; both rows shown on a same-name clash; failed or malformed `list-hosts` exits 2 | sandbox and pty cases | T-0238, T-0239, T-0244 |
+| `list-custom-skills` prints sorted skill dirs; the picker adds a read-only `custom (custom_llm)` row to Groups when non-empty, omits it when empty, and exits 2 on failure | sandbox and pty cases | T-0250, T-0251, T-0252 |
 | host spec in the plan: `none`, bare name, or absolute path; host-word charset; ad-hoc absolute-path seed | sandbox cases | T-0238, T-0240, T-0241, T-0243, T-0249 |
 | `host` state field stores the spec, including an absolute path; out-of-charset state value is ignored softly | pty and sandbox cases | T-0242, T-0249 |
 | remembered selection seeds the picker; flag > env > state > default | sandbox case | T-0218, T-0219 |

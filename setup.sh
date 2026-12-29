@@ -171,6 +171,9 @@ Commands:
                     it exists. Origin is repo or custom_llm; the spec is the
                     bare name, or the absolute profile path for a shadowed
                     overlay copy or a profile named none.
+  list-custom-skills List the overlay's skills/, one directory name per line
+                    in byte order. They link for every tool regardless of
+                    --group. Prints nothing when the overlay has no skills/.
   sync [ARGS]       Check or propagate opencode agent changes into the Claude
                     Code and Codex mirrors. Defaults to a drift report.
                     ARGS pass straight to scripts/sync-agents.py:
@@ -1374,6 +1377,47 @@ cmd_list_hosts() {
   done
 }
 
+# Print one line per overlay skill: each directory under <overlay>/skills/,
+# hidden names skipped, in LC_ALL=C byte order. An absent overlay or skills/
+# prints nothing and is not an error; nothing is created.
+cmd_list_custom_skills() {
+  local LC_ALL=C
+  local src_dir="$CUSTOM_DIR/$CUSTOM_SKILLS_DIR_NAME"
+  local entry name idx j count
+  local -a names=()
+  [[ -d "$src_dir" ]] || return 0
+  for entry in "$src_dir"/*; do
+    [[ -d "$entry" ]] || continue
+    name="${entry##*/}"
+    case "$name" in
+      .*) continue ;;
+    esac
+    count=${#names[@]}
+    idx=$count
+    j=0
+    while [[ $j -lt $count ]]; do
+      if [[ "${names[$j]}" > "$name" ]]; then
+        idx=$j
+        break
+      fi
+      j=$((j + 1))
+    done
+    names+=("$name")
+    j=$count
+    while [[ $j -gt $idx ]]; do
+      names[$j]="${names[$((j - 1))]}"
+      j=$((j - 1))
+    done
+    names[$idx]="$name"
+  done
+  count=${#names[@]}
+  idx=0
+  while [[ $idx -lt $count ]]; do
+    printf '%s\n' "${names[$idx]}"
+    idx=$((idx + 1))
+  done
+}
+
 cmd_link() {
   local dry_run="${1:-}"
   local tool_spec="${LINK_TOOLS:-opencode}"
@@ -1551,7 +1595,7 @@ while [[ $i -lt ${#ARGS[@]} ]]; do
       GROUP_SPEC="${arg#--group=}"
       GROUP_FLAG_SET=true
       ;;
-    pull|render|link|all|list-groups|list-hosts|sync|ui|help) COMMAND="$arg"; COMMAND_SET=true ;;
+    pull|render|link|all|list-groups|list-hosts|list-custom-skills|sync|ui|help) COMMAND="$arg"; COMMAND_SET=true ;;
     *)
       # First non-command, non-flag arg is the optional tool list for link/all
       if [[ -z "$COMMAND" ]]; then
@@ -1600,8 +1644,8 @@ if $UI_PRINT_PLAN && [[ "$COMMAND" != "ui" ]]; then
 fi
 
 # Host selection applies to the commands that render or pull; list-groups,
-# list-hosts, sync, and help ignore --host. Group selection only applies to
-# link and all.
+# list-hosts, list-custom-skills, sync, and help ignore --host. Group selection
+# only applies to link and all.
 if [[ "$COMMAND" == "render" || "$COMMAND" == "link" || \
       "$COMMAND" == "pull" || "$COMMAND" == "all" ]]; then
   resolve_host || exit 1
@@ -1620,6 +1664,7 @@ case "$COMMAND" in
   link)  cmd_link "$DRY_FLAG" ;;
   list-groups) cmd_list_groups ;;
   list-hosts)  cmd_list_hosts ;;
+  list-custom-skills) cmd_list_custom_skills ;;
   sync)  cmd_sync "${SYNC_ARGS[@]+"${SYNC_ARGS[@]}"}" ;;
   ui)    cmd_ui ;;
   all)   cmd_all "$DRY_FLAG" ;;

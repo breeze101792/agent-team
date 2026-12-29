@@ -49,6 +49,7 @@
 | REQ-UI-021 | T-0238, T-0239, T-0244 | covered |
 | REQ-UI-022 | T-0238, T-0240, T-0241, T-0243, T-0249 | covered |
 | REQ-UI-023 | T-0242, T-0249 | covered |
+| REQ-UI-024 | T-0250, T-0251, T-0252 | covered |
 | REQ-OVL-001 | T-0200, T-0202, T-0211, T-0217; inspection: `setup.sh` passes its resolved folder as `--custom-dir` on every render | covered |
 | REQ-OVL-002 | T-0201, T-0203, T-0204 | covered |
 | REQ-OVL-003 | T-0201, T-0205 | covered |
@@ -61,6 +62,7 @@
 | REQ-OVL-010 | T-0235, T-0247 | covered |
 | REQ-OVL-011 | T-0236 | covered |
 | REQ-OVL-012 | T-0237, T-0248 | covered |
+| REQ-OVL-013 | T-0250 | covered |
 
 No requirement is unverified.
 
@@ -155,6 +157,9 @@ No requirement is unverified.
 | T-0247 | REQ-OVL-010 |
 | T-0248 | REQ-OVL-012 |
 | T-0249 | REQ-UI-022, REQ-UI-023 |
+| T-0250 | REQ-OVL-013, REQ-UI-024 |
+| T-0251 | REQ-UI-024 |
+| T-0252 | REQ-UI-024 |
 
 ## Contract → test
 
@@ -181,3 +186,6 @@ No requirement is unverified.
 | Screen 1 `r` opens review; hint bar lists it | T-0230 |
 | Screen 1 Host row origin labels | T-0239 |
 | MOD-0004 host discovery, plan host word, ad-hoc path seed, `list-hosts` failure | T-0238–T-0244, T-0249 |
+| IF-0001 `list-custom-skills` output | T-0250 |
+| Screen 1 `Groups` custom row | T-0251 |
+| MOD-0004 custom-skill discovery failure | T-0252 |

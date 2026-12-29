@@ -13,7 +13,7 @@ Entry: `bash setup.sh [options] <command> [args]` (`setup.sh:126-249`).
 | Input | Result |
 | --- | --- |
 | no command | with no arguments at all and both stdin and stdout a terminal, runs `ui`; otherwise runs `all` (`setup.sh:1416-1426`) |
-| `pull`, `render`, `link`, `list-groups`, `list-hosts`, `sync`, `all`, `ui`, `help` | selects the command |
+| `pull`, `render`, `link`, `list-groups`, `list-hosts`, `list-custom-skills`, `sync`, `all`, `ui`, `help` | selects the command |
 | first non-flag, non-command word after `link`/`all` | tool list, comma-separated (`setup.sh:1401-1409`) |
 | `--host N`, `--host=N` | host spec (see "Host spec"); second occurrence is an error |
 | `--host` with no value, `--group` with no value | error, exit 1 (`setup.sh:1359`, `:1168`) |
@@ -85,13 +85,24 @@ is read, compared, labelled, or named in a message.
 | `link [tools]` | entries linked and each tool's config rendered | unknown tool; failed non-fatal entry | renderer error → stops that tool before its remaining entries; a missing `file` source or missing `entries`/`tree` source → "Source not found", entries already linked for that tool stay | per-entry symlinks in a real destination dir; foreign entry → `.bak`; our stale links removed; see IF-0001a | `setup.sh:1218-1247`, `:476-611`, `:614-721` |
 | `list-groups` | prints one line per group then `all`: `name  count  members` | — | — | none | `setup.sh:1204-1216` |
 | `list-hosts` | prints one line per selectable host profile: `<origin>  <spec>` | — | — | none | `setup.sh` `cmd_list_hosts` |
+| `list-custom-skills` | prints one line per overlay skill directory: `<name>` | — | — | none | `setup.sh` `cmd_list_custom_skills` |
 | `sync …` | see IF-0003 | drift or audit failure; setup-level usage error | helper usage/format error | mirror files on `apply` only | `setup.sh:1260-1290` |
 | `sync` with helper missing | — | "Sync helper not found" | — | none | `setup.sh:1262-1265` |
-| `ui` | quit from a menu; `--print-plan` printed the plan | bad seed (`--host`/`--group` spec), not a TTY, or `TERM=dumb` | discovery failure (`list-groups` or `list-hosts` failed or printed an unexpected row), invalid argv word | `<repo>/.ui-state` written after an exit-0, non-dry `setup`/`render`/`pull`/`full` run that the UI launched (IF-0006); a run inside the UI otherwise has the effect of the command it composes, run in the foreground; a run's result never changes the UI exit code | MOD-0004, `docs/ui/screens.md` |
+| `ui` | quit from a menu; `--print-plan` printed the plan | bad seed (`--host`/`--group` spec), not a TTY, or `TERM=dumb` | discovery failure (`list-groups`, `list-hosts`, or `list-custom-skills` failed; a malformed `list-hosts` row), invalid argv word | `<repo>/.ui-state` written after an exit-0, non-dry `setup`/`render`/`pull`/`full` run that the UI launched (IF-0006); a run inside the UI otherwise has the effect of the command it composes, run in the foreground; a run's result never changes the UI exit code | MOD-0004, `docs/ui/screens.md` |
 | `ui --print-plan` | prints one `bash <repo>/setup.sh …` line per selectable mode, in mode order, then exits | bad `--host`/`--group` seed | discovery failure | none; reads `<repo>/.ui-state` as a seed | MOD-0004, `docs/ui/screens.md` |
 | `ui` with `--host`, `--group`, `--dry-run` | forwarded raw to the UI as seeds for the initial selection; `setup.sh` does not resolve them for `ui` | — | — | none | MOD-0004 |
 | `all` | `pull` then `link` for the default tool (`opencode`) | first failure | renderer error | as `pull` + `link` | `setup.sh:1249-1254` |
 | `help` | prints usage | — | — | none | `setup.sh:126-248` |
+
+### `list-custom-skills` output
+
+| Rule |
+| --- |
+| one line per directory directly under `<overlay>/skills/`; hidden names skipped; regular files and other non-directories skipped |
+| line is the directory name (the skill name), no origin field |
+| order: `LC_ALL=C` byte order; implemented in bash only (no external `sort`/`ls`; A-5 closed PATH) |
+| absent or non-directory `<overlay>`, or absent `<overlay>/skills/`: no output, not an error, nothing created |
+| ignores `--host`, `--group`, `--dry-run`; exit 0 |
 
 ### `list-hosts` output
 
@@ -209,7 +220,7 @@ absent; nothing is ever written into it. Design:
 | Path | Kind | Meaning |
 | --- | --- | --- |
 | `<overlay>/AGENTS.md` | optional file | markdown added to the system prompt; `${NAME}` is literal, not expanded |
-| `<overlay>/skills/<name>/` | optional dirs | one skill per directory, flat-linked like a shared skill |
+| `<overlay>/skills/<name>/` | optional dirs | one skill per directory, flat-linked like a shared skill; `setup.sh list-custom-skills` prints the names |
 | `<overlay>/hosts/<name>.jsonc` | optional files | host profiles, same schema as `<repo>/hosts/<name>.jsonc`; resolved by the IF-0001 "Host spec" table (the repo profile wins a same-name overlay copy anchored by its absolute path); never linked into `$HOME`; never created by `setup.sh` or the renderer |
 
 ### Installed by `setup.sh link` (per tool, after its repo entries)

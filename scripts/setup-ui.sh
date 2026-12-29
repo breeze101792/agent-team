@@ -26,6 +26,8 @@ HOST_ORIGIN_REPO="repo"
 HOST_ORIGIN_CUSTOM="custom_llm"
 HOST_ORIGIN_PATH="path"
 HOST_LABEL_CUSTOM="custom"
+GROUP_CUSTOM_NAME="custom"
+GROUP_CUSTOM_ORIGIN="custom_llm"
 HOST_FLAG="--host"
 GROUP_ALL="all"
 GROUP_CORE="core"
@@ -101,6 +103,7 @@ UI_HOST_LABELS=()
 UI_HOST_IDX=-1
 UI_HOST_LABEL=""
 UI_GROUPS=()
+UI_CUSTOM_SKILLS=()
 UI_TOOL_ON=()
 UI_TOOL_DETECTED=()
 UI_GROUP_ON=()
@@ -580,6 +583,23 @@ ui_discover_groups() {
     fail "list-groups printed no groups"
     exit 2
   fi
+}
+
+# The custom skills come from `setup.sh list-custom-skills`: one name per line.
+# An empty list is valid; the section is then omitted from the frame.
+ui_discover_custom_skills() {
+  local out="" line
+  if ! out="$(bash "$SETUP_SH" list-custom-skills)"; then
+    fail "list-custom-skills failed; cannot build the custom skill table"
+    exit 2
+  fi
+  UI_CUSTOM_SKILLS=()
+  while IFS= read -r line; do
+    if [[ -z "$line" ]]; then
+      continue
+    fi
+    UI_CUSTOM_SKILLS+=("$line")
+  done <<< "$out"
 }
 
 # --- remembered selection ---
@@ -1174,6 +1194,18 @@ ui_tool_row() {
   ui_finish "$cur"
 }
 
+# The read-only `custom` row at the end of the Groups checkboxes: overlay skills
+# always link, so it has no checkbox and never takes the cursor.
+ui_custom_group_row() {
+  ui_lb
+  ui_marker 0
+  ui_add "$G_CHECK" "$SGR_OK"
+  ui_add " " ""
+  ui_add "$GROUP_CUSTOM_NAME" ""
+  ui_add " ($GROUP_CUSTOM_ORIGIN)" "$SGR_DIM"
+  ui_finish 0
+}
+
 ui_group_row() {
   local idx="$1" cur="$2" mark="" code=""
   if [[ "${UI_GROUP_ON[$idx]}" == 1 ]]; then
@@ -1325,6 +1357,10 @@ ui_build_choice() {
         fi
         ;;
       run)
+        if [[ ${#UI_CUSTOM_SKILLS[@]} -gt 0 ]]; then
+          ui_custom_group_row
+          UI_SCR+=("$UI_LINE")
+        fi
         ui_blank
         UI_SCR+=("$UI_LINE")
         ;;
@@ -1921,6 +1957,7 @@ fi
 
 ui_discover_hosts
 ui_discover_groups
+ui_discover_custom_skills
 ui_state_read
 ui_seed_tools
 ui_seed_host || exit 1

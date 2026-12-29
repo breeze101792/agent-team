@@ -91,6 +91,7 @@ after the bottom border.
 ║   ✓ core                                                                     ║
 ║   ✗ web                                                                      ║
 ║   ✗ nas                                                                      ║
+║   ✓ custom (custom_llm)                                                      ║
 ║                                                                              ║
 ║   Run                                                                        ║
 ║   Quit                                                                       ║
@@ -101,6 +102,15 @@ after the bottom border.
 
 `enter` on `Run`, or `r` from any row on Screen 1, opens Screen 2 for the
 current selection.
+
+### Custom skill group row
+
+When the overlay holds any skills (`setup.sh list-custom-skills` prints a
+name), the `Groups` section lists one extra read-only row after the last
+group: `   ✓ custom (custom_llm)` — `custom` plain, the tag dim, always
+checked. It has no checkbox and never takes the cursor: overlay skills link
+for every tool regardless of `--group`, so toggling cannot change them. With
+no overlay skills the row is absent.
 
 ## Defaults
 

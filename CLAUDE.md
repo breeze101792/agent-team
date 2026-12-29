@@ -33,7 +33,8 @@ they are absent; `render` and `--dry-run` never do. A bare `--host <name>`
 reads `hosts/<name>.jsonc` first, then `<overlay>/hosts/<name>.jsonc`; an
 absolute `--host /path.jsonc` reads that file. `setup.sh list-hosts` prints
 `<origin>  <spec>` per profile and the picker shows both a repo entry and a
-shadowed `custom_llm` entry. Design: `docs/requirements/features/custom-llm.md`,
+shadowed `custom_llm` entry. The picker also shows a read-only
+`custom (custom_llm)` row in `Groups` when the overlay has skills (`setup.sh list-custom-skills`). Design: `docs/requirements/features/custom-llm.md`,
 `docs/architecture/decisions/ADR-0008-overlay-host-profiles.md`.
 
 ### Sync command

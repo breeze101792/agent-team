@@ -279,8 +279,10 @@ An overlay host profile is selected like any other: a bare `--host <name>` reads
 `hosts/<name>.jsonc` first, then `<overlay>/hosts/<name>.jsonc`, and an absolute
 path (`--host /path/to/profile.jsonc`) reads that file. `setup.sh list-hosts`
 prints every profile as `<origin>  <spec>`, and the picker (`setup.sh ui`) shows
-the same hosts, the `custom_llm` rows tagged; an overlay profile with the same
-name as a repo profile is listed with its absolute path so both stay selectable. A
+the same hosts, the `custom_llm` rows tagged `(custom)`; an overlay profile with
+the same name as a repo profile is listed with its absolute path so both stay
+selectable. The picker also shows a read-only `custom (custom_llm)` row in the `Groups`
+section when the overlay has skills (`setup.sh list-custom-skills`). A
 generated config's marker names the profile file it was rendered from; a
 hostless render refuses to overwrite it and hints the absolute path to pass.
 

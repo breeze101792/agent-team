@@ -298,3 +298,14 @@ spaces).
 | T-0247 | REQ-OVL-010 | overlay at `<sb>/alt-overlay` with `hosts/solo.jsonc`, `CUSTOM_LLM_DIR=<sb>/alt-overlay`; a repo dir named `hosts/dir.jsonc`; second sandbox: `CUSTOM_LLM_DIR` is a plain file; third: repo `hosts/none.jsonc` | `setup list-hosts` in each | first lists `custom_llm  solo` from the alt overlay and skips `dir.jsonc`; second prints only the repo rows, exit 0; third prints `repo  <sb>/repo/hosts/none.jsonc`; tree unchanged in all |
 | T-0248 | REQ-OVL-012 | `custom_llm/hosts/bad.jsonc` invalid JSON; repo fixture profiles valid | `setup sync audit`; then remove the overlay `hosts/` dir and run again | first exit 2 naming `<sb>/custom_llm/hosts/bad.jsonc`; second exit 0 |
 | T-0249 | REQ-UI-023, REQ-UI-022 | an existing regular `<sb>/a+b.jsonc`; state `host=<sb>/a+b.jsonc`; second sandbox no state | `setup ui --print-plan`; then `setup ui --host <sb>/a+b.jsonc --print-plan` | first exit 0, plan equals the no-state plan (field ignored), nothing on stderr; second exit 1 `Unknown host: <sb>/a+b.jsonc`; tree unchanged in both |
+
+## O — custom skills in the picker (T-0250…T-0252)
+
+Overlay skills are directories under `<sb>/custom_llm/skills/`. `list-custom-skills`
+prints one `<name>` per line. A pty case drives keys as in T-0181.
+
+| ID | REQ | Arrange | Run | Expect |
+| --- | --- | --- | --- | --- |
+| T-0250 | REQ-OVL-013 | overlay skills `one`, `two`; hidden `.hidden/` and plain file `note.txt`; snapshot; second sandbox with no overlay; third with `CUSTOM_LLM_DIR` at an overlay holding `solo/` | `setup list-custom-skills` in each; also `setup list-custom-skills --host ghost --group web` in the first | first: exit 0, stdout exactly `one`, `two` (one per line), the flag run equals the bare output, tree unchanged; second: exit 0, empty stdout, tree unchanged; third: stdout `solo` |
+| T-0251 | REQ-UI-024 | pty window 100x40, `TERM=xterm`, UTF-8 locale; overlay skill `one`; snapshot; second sandbox with no overlay skills | `setup ui`, then `q` in each | first exit 0; the screen shows `custom (custom_llm)` between the `Groups` header and `Run`; the row is not a checkbox or cursor row; tree unchanged; second screen has no `custom (custom_llm)` row |
+| T-0252 | REQ-UI-024 | sandbox whose `repo/setup.sh` is a shim failing `list-custom-skills` with exit 3 (real script copied beside it); snapshot | `setup ui --print-plan` | exit 2; stderr has the shim's text plus `list-custom-skills failed; cannot build the custom skill table`; tree unchanged |
