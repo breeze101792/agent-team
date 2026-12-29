@@ -20,16 +20,21 @@ flat into its own skill directory. Only Codex adds its own, under
 `codex/skills/`, because it has no slash commands.
 
 A standalone overlay folder, default `../custom_llm` (`CUSTOM_LLM_DIR`
-overrides), adds machine-local prompt text and skills without touching this
-repo. It holds `AGENTS.md` and `skills/<name>/SKILL.md`. `setup.sh link` links
-the prompt to `~/.config/opencode/LOCAL.md` and `~/.claude/LOCAL.md`, and the
-skills flat into all three skill directories; the renderer appends the prompt
-to the Codex `developer_instructions`. The include hooks are the `instructions`
-array in `opencode/opencode.jsonc` and the final `@~/.claude/LOCAL.md` line in
+overrides), adds machine-local prompt text, skills, and host profiles without
+touching this repo. It holds `AGENTS.md`, `skills/<name>/SKILL.md`, and
+`hosts/<name>.jsonc`. `setup.sh link` links the prompt to
+`~/.config/opencode/LOCAL.md` and `~/.claude/LOCAL.md`, and the skills flat into
+all three skill directories; the renderer appends the prompt to the Codex
+`developer_instructions`. The include hooks are the `instructions` array in
+`opencode/opencode.jsonc` and the final `@~/.claude/LOCAL.md` line in
 `claude/CLAUDE.md`. A missing overlay is a no-op; Codex needs another render
 after the prompt changes. The first `link` creates the folder and `skills/` if
-they are absent; `render` and `--dry-run` never do. Design:
-`docs/requirements/features/custom-llm.md`.
+they are absent; `render` and `--dry-run` never do. A bare `--host <name>`
+reads `hosts/<name>.jsonc` first, then `<overlay>/hosts/<name>.jsonc`; an
+absolute `--host /path.jsonc` reads that file. `setup.sh list-hosts` prints
+`<origin>  <spec>` per profile and the picker shows both a repo entry and a
+shadowed `custom_llm` entry. Design: `docs/requirements/features/custom-llm.md`,
+`docs/architecture/decisions/ADR-0008-overlay-host-profiles.md`.
 
 ### Sync command
 

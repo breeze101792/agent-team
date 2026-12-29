@@ -11,9 +11,12 @@
 - The bash 3.2 static check (`README.md:183-185`).
 - One opt-in case for the real `opencode` verify path.
 - Custom overlay feature (`docs/requirements/features/custom-llm.md`):
-  `setup.sh link` linking the standalone `../custom_llm` prompt and skills, and
+  `setup.sh link` linking the standalone `../custom_llm` prompt and skills,
   `render-configs.py` appending the overlay prompt to the Codex
-  `developer_instructions`. Cases T-0200…T-0217.
+  `developer_instructions`, and overlay host profiles
+  (`<overlay>/hosts/<name>.jsonc`) resolved by `--host`/`HOST_PROFILE` across
+  `setup.sh`, the renderer, `setup.sh list-hosts`, and the picker. Cases
+  T-0200…T-0249.
 
 ## Should-have
 
@@ -32,7 +35,8 @@
 | Refactoring the scripts for testability | Forbidden by REQ-TEST-018. |
 | Testing the agents' runtime behaviour | The subject is the three scripts. |
 | Populating `../custom_llm` | Setup creates the empty folder and `skills/` on the first `link`; the prompt and skill contents stay the user's. |
-| Overlay agents, commands, or per-skill groups | The overlay carries `AGENTS.md` and `skills/` only (features/custom-llm.md). |
+| Overlay agents, commands, or per-skill groups | The overlay carries `AGENTS.md`, `skills/`, and `hosts/` only (features/custom-llm.md). |
+| Selecting the overlay copy of a same-name repo host by a bare spec | The repo copy wins a same-name overlay copy; the overlay copy is selected only by its absolute path (`--host /abs/path`), by design (ADR-0008). |
 | Verifying that the tools actually load `LOCAL.md` | Native include behaviour is established from tool docs/binaries (ADR-0007); the suite asserts what setup installs. |
 
 ## Assumptions
@@ -43,7 +47,7 @@
 | A-2 | The host is Linux or macOS with POSIX symlinks. |
 | A-3 | The subject under test is the working tree, including uncommitted edits and untracked files, except that the sandbox replaces the root `hosts/` directory (A-4). |
 | A-4 | The sandbox never copies the user's host profiles. Each sandbox's `repo/hosts/` holds only the two fixture profiles `tests/profiles/fixture.jsonc` and `tests/profiles/other.jsonc`, which are versioned with the tests and carry no unexpanded `${NAME}`. Changes to the repo's `hosts/` cannot affect the suite; a fixture profile that references an unset variable makes the cases that read it fail loudly. |
-| A-5 | `bash`, `python3`, `basename`, `dirname`, `readlink`, `mkdir`, `rm`, `mv`, `ln`, `cat` exist on the host; they are the only external commands `setup.sh` calls. `scripts/setup-ui.sh` calls none besides `bash` (and `bash` only for `setup.sh list-groups` and the composed command). |
+| A-5 | `bash`, `python3`, `basename`, `dirname`, `readlink`, `mkdir`, `rm`, `mv`, `ln`, `cat` exist on the host; they are the only external commands `setup.sh` calls. `scripts/setup-ui.sh` calls none besides `bash` (and `bash` only for `setup.sh list-groups`, `setup.sh list-hosts`, and the composed command). |
 | A-6 | opencode and Claude Code skip an unreadable include path; a symlink whose target is gone fails the read with ENOENT, which both treat the same as a missing file (researcher: opencode binary `readFileString` NotFound path; Claude Code memory loader `ENOENT` return). Loaded by the fixed `instructions` and `@` hooks in the general sources (ADR-0007). |
 
 ## Known product behaviour pinned, not fixed

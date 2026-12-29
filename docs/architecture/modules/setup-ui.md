@@ -11,7 +11,8 @@ writes is its own state file, `<repo>/.ui-state`.
 **Dependencies:** bash 3.2 builtins only — `printf`, `read`, `shopt`, arrays,
 `case`. No external command (`tput`, `clear`, `stty`, `tail`, `sed`, `realpath`
 are all absent from the closed PATH and from this script). Calls
-`bash <repo>/setup.sh list-groups` to read the group table; it calls nothing
+`bash <repo>/setup.sh list-groups` to read the group table and
+`bash <repo>/setup.sh list-hosts` to read the host table; it calls nothing
 else in the repo.
 
 **State owned:** the mode table, the tool-name constant, the current selection
@@ -44,10 +45,11 @@ The single place an argv shape is written. Order is the cycle order on Screen 1.
 Rules that fix the wording:
 
 1. `<tools>` is the checked tools joined with `,` in `UI_TOOLS` order.
-2. `--host` is **always** emitted: `--host <name>` or `--host none`. Omitting it
-   would let `HOST_PROFILE` decide (`setup.sh:957-960`) and could trip the
-   downgrade guard (`render-configs.py:1058`). The review screen must show what
-   runs.
+2. `--host` is **always** emitted with the selected entry's spec: `--host none`,
+   `--host <name>`, or `--host <absolute path>` (a shadowed overlay profile or
+   an ad-hoc path entry). Omitting it would let `HOST_PROFILE` decide
+   (`setup.sh:957-960`) and could trip the downgrade guard
+   (`render-configs.py:1058`). The review screen must show what runs.
 3. `--group` is emitted only when the checked groups are a strict subset of the
    group table, joined with `,` in `list-groups` order. All groups checked means
    omit it — `all` and the omission are the same thing, and `--group all,core`
@@ -56,8 +58,12 @@ Rules that fix the wording:
    is on. Never for `check` (check wins, `setup.sh:397-399`).
 5. Every word is validated at build time: a tool or group word may carry `,` as
    its separator, and every comma-separated part, plus every other word, must
-   match `^[A-Za-z0-9._-]+$`; a word that fails exits 2 with `Invalid plan word:
-   <word>`. The repo root and `setup.sh` path must match `^[A-Za-z0-9._/-]+$`
+   match `^[A-Za-z0-9._-]+$`. The host word (the value after `--host`) may also
+   contain `/`, and when it does it must start with `/` (absolute path): it
+   must match the host-word charset `^(/[A-Za-z0-9._/-]+|[A-Za-z0-9._-]+)$`
+   or be `none`. A word that fails exits 2 with `Invalid plan word: <word>`;
+   by "Host entries" only a selected `list-hosts` row with an unrepresentable
+   spec can reach that failure (T-0170). The repo root and `setup.sh` path must match `^[A-Za-z0-9._/-]+$`
    (validated before argument parsing); otherwise `--print-plan` cannot be split
    on whitespace and the script exits 2 with `Repository path is not supported`.
    Together these are what let the printed plan be split on whitespace.
@@ -67,7 +73,7 @@ Rules that fix the wording:
 | Table | Source | Order |
 | --- | --- | --- |
 | modes | the mode table above | fixed |
-| hosts | `hosts/*.jsonc` under the repo root, stem only, plus `none` first | `LC_ALL=C` glob |
+| hosts | `bash setup.sh list-hosts` (IF-0001): each `repo` and `custom_llm` row is a host entry; `none` is prepended first, and an ad-hoc absolute-path seed is appended last if it matches no row (see "Host entries") | `list-hosts` order |
 | tools | `UI_TOOLS=(opencode claude codex)` | fixed |
 | groups | `bash setup.sh list-groups`, first field of every row except the `all` row | printed order |
 | detected tools | `command -v <tool>` (a bash builtin) or `<home>/.config/opencode`, `<home>/.claude`, `<home>/.codex` present | tool order |
@@ -79,6 +85,42 @@ in `setup.sh help` (T-0167), so a fourth tool cannot be added silently.
 If `list-groups` fails or prints no group rows, exit 2 with its stderr. A row
 whose first field is empty or outside `[A-Za-z0-9._-]` is not a group name: exit
 2 with `Unexpected list-groups row: <row>`.
+
+`list-hosts` is parsed the same way: a failed call exits 2 with its stderr and
+`list-hosts failed; cannot build the host table`. Each line is split at its
+first run of two spaces: the first field is the origin, the rest of the line is
+the spec (a spec may contain single spaces, so the split is at the first
+two-space run, not on whitespace). A line with no two-space run, an origin that
+is not `repo` or `custom_llm`, or an empty spec exits 2 with `Unexpected
+list-hosts row: <row>`. An empty host table (no output) is valid: the picker
+then offers `none` alone.
+
+### Host entries
+
+The picker holds one entry per selectable host: a **spec** (the value passed to
+`--host`), an `origin` (`none`, `repo`, `custom_llm`, or `path`), and a
+**label** shown on the Host row. `<name>` is the profile stem; `<stem>` is the
+basename of the path minus `.jsonc`.
+
+| Entry | Spec | Label |
+| --- | --- | --- |
+| no host | `none` | `none` |
+| `custom_llm` row, not shadowed and stem not `none` | the row's spec (bare name) | `<name> (custom)` |
+| `custom_llm` row, a `repo` row has the same name, or stem is `none` | the row's spec (absolute path) | `<name> (custom)` |
+| `repo` row, stem not `none` | the row's spec (bare name) | `<name>` |
+| `repo` row, stem is `none` | the row's spec (absolute path) | `<name> (repo)` |
+| ad-hoc seed | the absolute path | `<stem> (path)` |
+
+**Host-word charset.** A spec is representable as a plan word when it is
+`none`, a bare name matching `^[A-Za-z0-9._-]+$`, or an absolute path matching
+`^/[A-Za-z0-9._/-]+$`. A seed or state value outside this charset is never
+accepted as an entry (flag: `Unknown host`, exit 1; state: field ignored), so a
+valid entry can never exit 2 from plan-word validation. The one exception is a
+`list-hosts` row whose own spec fails the charset (e.g. a profile named
+`a b.jsonc`): it becomes an entry (so `--host "a b"` still matches it), and
+composing a plan with it selected exits 2 with `Invalid plan word: <spec>`
+(T-0170). The UI never reads a host profile and never resolves the overlay
+folder itself; it only carries the origin and spec `list-hosts` printed.
 
 ## Seeding and validation
 
@@ -92,9 +134,9 @@ still writes nothing.
 
 | Input | Rule | On failure |
 | --- | --- | --- |
-| `--host` spec | a discovered host name or `none`; an empty spec is not a seed | stderr `Unknown host: <spec>` or `Empty --host value`, exit 1 |
+| `--host` spec | `none`, a discovered host spec from `list-hosts`, or an absolute path matching the host-word charset that names an existing regular file (`[[ -f ]]`, added as an ad-hoc `path` entry when it matches no discovered spec); an empty spec is not a seed | stderr `Unknown host: <spec>` or `Empty --host value`, exit 1 |
 | `--group` spec | `all`, or comma-separated discovered group names, no empty part; an empty spec is not a seed | stderr `Unknown skill group: <part>` or `Empty --group value`, exit 1 |
-| remembered host | a discovered host name or `none` | field ignored, host default applies; never an error |
+| remembered host | the same forms as the `--host` spec, checked softly | field ignored, host default applies; never an error |
 | remembered tools | every comma-separated name is in `UI_TOOLS`, non-empty list; duplicates collapse to one box | field ignored, detection default applies; never an error |
 | remembered groups | `all` alone, or comma-separated discovered group names, no empty part; duplicates collapse to one box | field ignored, group default applies; never an error |
 | tools | never empty | — (toggle refuses clearing the last box) |
@@ -121,7 +163,7 @@ written.
 
 | Key | Value |
 | --- | --- |
-| `host` | a discovered host name, or `none` |
+| `host` | the selected host's spec: `none`, a `list-hosts` spec (bare name or absolute path), or an absolute host-word-charset path to an existing regular file |
 | `tools` | checked names in `UI_TOOLS` order, joined with `,` |
 | `groups` | `all` when every box is checked, else checked names in `list-groups` order, joined with `,` |
 
@@ -133,9 +175,13 @@ seeded checked by a remembered `all`, and the composed plan still omits
 
 - Missing, unreadable, or symlinked file: all three fields absent, no message.
 - A line with no `=`, an unknown key, or an empty value: that line is ignored.
-- A field that fails its table check above (unknown host, unknown or empty
-  group, unknown or empty tool, `all` combined with a name): that field is
-  ignored and its default applies. Other fields are unaffected.
+- A field that fails its table check above (unknown host, or an absolute path
+  failing the host-word charset or not a regular file; unknown or empty group,
+  unknown or empty tool, `all` combined with a name): that field is ignored and
+  its default applies. Other fields are unaffected. A host value that passes
+  becomes an entry exactly like a `--host` seed (an existing absolute path not
+  in `list-hosts` becomes an ad-hoc `path` entry), so it can never fail plan
+  validation.
 - The read happens after host and group discovery, in the seeding stage, through
   its own validation branch — it never prints to stderr and never exits.
 
@@ -160,7 +206,7 @@ failed child, and a quit write nothing.
   validation on read, or names a host or group missing from this checkout, is
   replaced by the value the successful run actually used (or dropped if that
   mode did not use the field).
-- `host` is the selected host name (`none` included). `tools` is the checked
+- `host` is the selected host spec (`none` included). `tools` is the checked
   tools in `UI_TOOLS` order. `groups` is `all` when every box is checked, else
   the checked groups in `list-groups` order.
 - The write is `printf` into `"$ROOT/.ui-state"` — builtins and redirection
@@ -274,6 +320,9 @@ script writes nothing to the terminal, prints to stderr
 | tool set equals `setup.sh help` | host case | T-0167 |
 | non-TTY refuses | exit 1, no writes | T-0160 |
 | bash 3.2 construct clean | MOD-0003 extended | T-0168 |
+| host table comes from `list-hosts`; origin labels; both rows shown on a same-name clash; failed or malformed `list-hosts` exits 2 | sandbox and pty cases | T-0238, T-0239, T-0244 |
+| host spec in the plan: `none`, bare name, or absolute path; host-word charset; ad-hoc absolute-path seed | sandbox cases | T-0238, T-0240, T-0241, T-0243, T-0249 |
+| `host` state field stores the spec, including an absolute path; out-of-charset state value is ignored softly | pty and sandbox cases | T-0242, T-0249 |
 | remembered selection seeds the picker; flag > env > state > default | sandbox case | T-0218, T-0219 |
 | state file fail-soft: bad host, group, tool, line | sandbox case | T-0220, T-0221 |
 | state written only after an exit-0 non-dry `setup`/`render`/`pull`/`full` run | pty case | T-0222, T-0223, T-0229 |

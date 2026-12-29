@@ -112,6 +112,7 @@ LEAK_TOKENS = (
     ("codex", "spawn_agent"),
 )
 HOSTS_DIR = REPO_ROOT / "hosts"
+HOST_PROFILE_GLOB = "*.jsonc"
 # The renderer parses JSONC and knows which keys carry a model, so reuse it
 # instead of growing a second parser and a second idea of what a model ID is.
 RENDER_SCRIPT = REPO_ROOT / "scripts" / "render-configs.py"
@@ -413,20 +414,36 @@ def names_model(text: str, model: str) -> bool:
     return re.search(MODEL_REFERENCE.format(re.escape(model)), text) is not None
 
 
+def host_profile_files(custom_dir: Path) -> list[Path]:
+    """Every regular host profile: the repo's hosts/, then the overlay's."""
+    paths = [path for path in HOSTS_DIR.glob(HOST_PROFILE_GLOB) if path.is_file()]
+    overlay_hosts = custom_dir / HOSTS_DIR.name
+    if overlay_hosts.is_dir():
+        paths.extend(
+            path
+            for path in overlay_hosts.glob(HOST_PROFILE_GLOB)
+            if path.is_file()
+        )
+    return sorted(paths)
+
+
 def host_model_tokens() -> tuple[str, ...]:
     """Every model ID the host profiles name, for the agent-file check.
 
-    The renderer's own loader is used, so the check sees the same profile the
-    tool does: validated, and with every `${NAME}` expanded. A profile that
-    cannot load therefore fails the audit instead of yielding no tokens.
+    The renderer's own loader is used, so the check sees the same profiles the
+    tool does: validated, and with every `${NAME}` expanded. Every profile is
+    loaded by its canonical absolute path, so a repo profile shadowed by an
+    overlay copy is still read as itself. A profile that cannot load therefore
+    fails the audit instead of yielding no tokens.
     """
     if not HOSTS_DIR.is_dir():
         raise AgentFormatError(f"{HOSTS_DIR}: no host profiles to audit against")
     jsonc = render_module()
+    custom_dir = jsonc.resolve_custom_dir(REPO_ROOT, None)
     tokens: set[str] = set()
-    for path in sorted(HOSTS_DIR.glob("*.jsonc")):
+    for path in host_profile_files(custom_dir):
         try:
-            profile = jsonc.load_host(REPO_ROOT, path.stem)
+            profile = jsonc.load_host(jsonc.canonical(path))
         except jsonc.ConfigError as exc:
             raise AgentFormatError(str(exc)) from None
         tokens.update(profile_models(profile))

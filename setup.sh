@@ -49,19 +49,27 @@ RENDER_TOOLS=(opencode claude codex)
 HOSTS_DIR="$SCRIPT_DIR/hosts"
 HOST_PROFILE_SUFFIX=".jsonc"
 HOST_NONE="none"
+HOST_SPEC_SEP="/"
+HOST_SPEC_ABSOLUTE="/"
+HOST_ORIGIN_REPO="repo"
+HOST_ORIGIN_CUSTOM="custom_llm"
 
 # Custom overlay: a standalone folder outside the repo holding this machine's
-# system-prompt text (AGENTS.md) and skills (skills/<name>/). It can be absent.
+# system-prompt text (AGENTS.md), skills (skills/<name>/), and host profiles
+# (hosts/<name>.jsonc). It can be absent.
 CUSTOM_LLM_ENV="CUSTOM_LLM_DIR"
 CUSTOM_LLM_DIR_NAME="custom_llm"
 CUSTOM_PROMPT_NAME="AGENTS.md"
 CUSTOM_SKILLS_DIR_NAME="skills"
+CUSTOM_HOSTS_DIR_NAME="hosts"
 CUSTOM_LOCAL_NAME="LOCAL.md"
 CUSTOM_DIR=""
 CUSTOM_DIR_CANON=""
 # True when the user explicitly asked for `--host none`, so the renderer can
 # tell a deliberate downgrade from a forgotten --host.
 HOST_DOWNGRADE=false
+# The canonical absolute path of the selected host profile, empty for no host.
+HOST_PROFILE_PATH=""
 
 TOOL_CLAUDE_CLAUDE_MD_SRC="$SCRIPT_DIR/claude/CLAUDE.md"
 TOOL_CLAUDE_CLAUDE_MD_DST="$HOME/.claude/CLAUDE.md"
@@ -158,6 +166,11 @@ Commands:
                     folder defaults to ../custom_llm and is created empty on
                     the first link; see CUSTOM_LLM_DIR.
   list-groups       List skill groups with their member counts and members
+  list-hosts        List host profiles as "<origin>  <spec>": the repo's
+                    hosts/*.jsonc and the overlay folder's hosts/*.jsonc when
+                    it exists. Origin is repo or custom_llm; the spec is the
+                    bare name, or the absolute profile path for a shadowed
+                    overlay copy or a profile named none.
   sync [ARGS]       Check or propagate opencode agent changes into the Claude
                     Code and Codex mirrors. Defaults to a drift report.
                     ARGS pass straight to scripts/sync-agents.py:
@@ -190,13 +203,16 @@ Options:
                     verifier does not run.
   --check           Print a masked diff per drifted target, write nothing, and
                     exit 1 when any target differs. Valid only with render.
-  --host <name>     Host profile to render and pull from, at hosts/<name>.jsonc.
-                    --host=<name> is also accepted. Without it, or with
+  --host <spec>     Host profile to render and pull from. A bare name reads
+                    hosts/<name>.jsonc first, then
+                    <overlay>/hosts/<name>.jsonc; an absolute path reads that
+                    file.
+                    --host=<spec> is also accepted. Without it, or with
                     --host none, the configs are rendered with no provider and
                     no model, so each tool uses its own default.
                     The host is --host when given, else HOST_PROFILE, else
                     none; the machine's hostname is never consulted.
-                    Ignored by list-groups, sync, and help.
+                    Ignored by list-groups, list-hosts, sync, and help.
   --group <names>   Link only the named skill groups, comma-separated.
                     --group=<names> is also accepted. Available groups:
                       core  skills that work anywhere, every command but /webapp
@@ -211,12 +227,13 @@ Options:
 
 Environment:
   HOST_PROFILE      Host profile to use when --host is absent (default: none)
-                    Same names as --host, e.g. HOST_PROFILE=homelab
+                    Same specs as --host, e.g. HOST_PROFILE=homelab
   SKILL_GROUP       Skill groups to link when --group is absent (default: all)
                     Comma-separated, e.g. SKILL_GROUP=core,web
-  CUSTOM_LLM_DIR    Standalone overlay folder holding AGENTS.md and skills/
-                    (default: the repository's sibling custom_llm, created
-                    empty by link when absent). Read by link and render.
+  CUSTOM_LLM_DIR    Standalone overlay folder holding AGENTS.md, skills/, and
+                    host profiles under hosts/ (default: the repository's
+                    sibling custom_llm, created empty by link when absent).
+                    Read by link and render.
 
 Exit codes:
   0  Success; also a quit from the ui, and a plan printed by --print-plan
@@ -240,6 +257,7 @@ Examples:
   $(basename "$0") link --group=web
   SKILL_GROUP=core,web $(basename "$0") link
   $(basename "$0") list-groups
+  $(basename "$0") list-hosts
   $(basename "$0") link claude
   $(basename "$0") link claude,opencode
   $(basename "$0") all claude,opencode
@@ -384,14 +402,15 @@ cmd_pull() {
     return 0
   fi
 
+  local profile="$HOST_PROFILE_PATH"
   if ! $dry_run && ! command -v ollama >/dev/null 2>&1; then
-    err "ollama is not on PATH; cannot pull the $HOST models"
+    err "ollama is not on PATH; cannot pull the $profile models"
     return 1
   fi
 
-  local profile="$HOSTS_DIR/$HOST$HOST_PROFILE_SUFFIX"
   local models
-  if ! models="$(python3 "$RENDER_HELPER" --pull --host "$HOST")"; then
+  if ! models="$(python3 "$RENDER_HELPER" --pull --host "$profile" \
+                   --custom-dir "$CUSTOM_DIR")"; then
     err "Cannot read the pull entries from $profile"
     return 1
   fi
@@ -459,7 +478,7 @@ canon_path() {
     base="$(basename "$dir")/$base"
     dir="$(dirname "$dir")"
   done
-  if [[ -d "$dir" ]] && resolved="$( { cd "$dir" && pwd -P; } 2>/dev/null )"; then
+  if [[ -d "$dir" ]] && resolved="$( { cd -P "$dir" && pwd -P; } 2>/dev/null )"; then
     if [[ "$resolved" == "/" ]]; then
       printf '/%s\n' "$base"
     else
@@ -468,6 +487,18 @@ canon_path() {
   else
     printf '%s\n' "$p"
   fi
+}
+
+# Canonical path of an existing file: follow a symlink chain to its target,
+# then canonicalise the containing directory. The renderer uses Path.resolve()
+# for the same purpose, so both scripts name the same profile file.
+canon_file() {
+  local p="$1" depth=0
+  while [[ -L "$p" && $depth -lt 40 ]]; do
+    p="$(link_target "$p")"
+    depth=$((depth + 1))
+  done
+  canon_path "$p"
 }
 
 # Raw target of a link, resolved against the link's own directory. A relative
@@ -795,7 +826,7 @@ resolve_custom_dir() {
   # Resolve the folder itself, not only its parent: the overlay may be a
   # symlink, and every link target and stale check compares against the real
   # location.
-  if [[ -d "$raw" ]] && resolved="$( { cd "$raw" && pwd -P; } 2>/dev/null )"; then
+  if [[ -d "$raw" ]] && resolved="$( { cd -P "$raw" && pwd -P; } 2>/dev/null )"; then
     CUSTOM_DIR="$resolved"
   else
     CUSTOM_DIR="$(canon_path "$raw")"
@@ -1189,12 +1220,48 @@ resolve_skill_groups() {
   parse_skill_groups "$spec"
 }
 
+# Resolve a host spec to HOST_PROFILE_PATH, the canonical absolute profile
+# file. Forms: an absolute path to a regular file, or a bare name looked up as
+# <repo>/hosts/<name>.jsonc first, then <overlay>/hosts/<name>.jsonc. A value
+# containing `/` that is not absolute is an error. Errors when no file exists.
+resolve_host_spec() {
+  local spec="$1"
+  local repo="$HOSTS_DIR/$spec$HOST_PROFILE_SUFFIX"
+  local overlay="$CUSTOM_DIR/$CUSTOM_HOSTS_DIR_NAME/$spec$HOST_PROFILE_SUFFIX"
+  HOST_PROFILE_PATH=""
+  case "$spec" in
+    *"$HOST_SPEC_SEP"*)
+      if [[ "$spec" != "$HOST_SPEC_ABSOLUTE"* ]]; then
+        err "host spec must be a bare name or an absolute path: $spec"
+        return 1
+      fi
+      if [[ ! -f "$spec" ]]; then
+        err "Unknown host: $spec (no host profile at $spec)"
+        return 1
+      fi
+      HOST_PROFILE_PATH="$(canon_file "$spec")"
+      return 0
+      ;;
+  esac
+  if [[ -f "$repo" ]]; then
+    HOST_PROFILE_PATH="$(canon_file "$repo")"
+    return 0
+  fi
+  if [[ -f "$overlay" ]]; then
+    HOST_PROFILE_PATH="$(canon_file "$overlay")"
+    return 0
+  fi
+  err "Unknown host: $spec (no host profile at $repo or $overlay)"
+  return 1
+}
+
 # Select the host profile from --host, then HOST_PROFILE, then none. No host
 # means general-only: no provider and no model, so each tool uses its default.
-# `--host none` is the same as omitting it. Errors when the profile is missing.
+# `--host none` is the same as omitting it. HOST keeps the raw spec; the
+# resolved file is in HOST_PROFILE_PATH. Errors when the profile is missing.
 resolve_host() {
-  local profile
   HOST=""
+  HOST_PROFILE_PATH=""
   HOST_DOWNGRADE=false
   if $HOST_FLAG_SET; then
     HOST="$HOST_SPEC"
@@ -1208,11 +1275,7 @@ resolve_host() {
   if [[ -z "$HOST" ]]; then
     return 0
   fi
-  profile="$HOSTS_DIR/$HOST$HOST_PROFILE_SUFFIX"
-  if [[ ! -f "$profile" ]]; then
-    err "Unknown host: $HOST (no host profile at $profile)"
-    return 1
-  fi
+  resolve_host_spec "$HOST"
 }
 
 # Host flags for the renderer. An explicit `none` is passed through so a host
@@ -1238,6 +1301,77 @@ cmd_list_groups() {
   done
   read -r -a members <<< "$SKILL_GROUPS_ALL"
   printf '%s  %d  %s\n' all "${#members[@]}" "$SKILL_GROUPS_ALL"
+}
+
+# Print one line per selectable host profile: "<origin>  <spec>". Profiles are
+# the regular *.jsonc files in hosts/ and in <overlay>/hosts/ when that
+# directory exists. The spec is the bare name for the copy bare-name lookup
+# picks (the repo copy on a same-name clash), and the canonical absolute path
+# for a shadowed overlay copy and for a profile whose stem is `none`. Sorted
+# by stem in LC_ALL=C byte order, overlay before repo on an equal stem; pure
+# bash, no sort.
+cmd_list_hosts() {
+  local LC_ALL=C
+  local origin dir path file stem idx j count spec shadowed
+  local -a stems=() origins=() paths=()
+
+  for origin in "$HOST_ORIGIN_CUSTOM" "$HOST_ORIGIN_REPO"; do
+    if [[ "$origin" == "$HOST_ORIGIN_REPO" ]]; then
+      dir="$HOSTS_DIR"
+    else
+      dir="$CUSTOM_DIR/$CUSTOM_HOSTS_DIR_NAME"
+    fi
+    for path in "$dir"/*"$HOST_PROFILE_SUFFIX"; do
+      [[ -f "$path" ]] || continue
+      file="${path##*/}"
+      stem="${file%"$HOST_PROFILE_SUFFIX"}"
+      count=${#stems[@]}
+      idx=$count
+      j=0
+      while [[ $j -lt $count ]]; do
+        if [[ "${stems[$j]}" > "$stem" ]]; then
+          idx=$j
+          break
+        fi
+        j=$((j + 1))
+      done
+      stems+=("$stem")
+      origins+=("$origin")
+      paths+=("$path")
+      j=$count
+      while [[ $j -gt $idx ]]; do
+        stems[$j]="${stems[$((j - 1))]}"
+        origins[$j]="${origins[$((j - 1))]}"
+        paths[$j]="${paths[$((j - 1))]}"
+        j=$((j - 1))
+      done
+      stems[$idx]="$stem"
+      origins[$idx]="$origin"
+      paths[$idx]="$path"
+    done
+  done
+
+  count=${#stems[@]}
+  idx=0
+  while [[ $idx -lt $count ]]; do
+    shadowed=false
+    # On an equal stem the overlay row is printed first and the repo row
+    # second, so the shadowed overlay row is the one followed by repo.
+    if [[ "${origins[$idx]}" == "$HOST_ORIGIN_CUSTOM" ]]; then
+      j=$((idx + 1))
+      if [[ $j -lt $count && "${stems[$j]}" == "${stems[$idx]}" && \
+            "${origins[$j]}" == "$HOST_ORIGIN_REPO" ]]; then
+        shadowed=true
+      fi
+    fi
+    if [[ "${stems[$idx]}" == "$HOST_NONE" || "$shadowed" == true ]]; then
+      spec="$(canon_file "${paths[$idx]}")"
+    else
+      spec="${stems[$idx]}"
+    fi
+    printf '%s  %s\n' "${origins[$idx]}" "$spec"
+    idx=$((idx + 1))
+  done
 }
 
 cmd_link() {
@@ -1417,7 +1551,7 @@ while [[ $i -lt ${#ARGS[@]} ]]; do
       GROUP_SPEC="${arg#--group=}"
       GROUP_FLAG_SET=true
       ;;
-    pull|render|link|all|list-groups|sync|ui|help) COMMAND="$arg"; COMMAND_SET=true ;;
+    pull|render|link|all|list-groups|list-hosts|sync|ui|help) COMMAND="$arg"; COMMAND_SET=true ;;
     *)
       # First non-command, non-flag arg is the optional tool list for link/all
       if [[ -z "$COMMAND" ]]; then
@@ -1466,7 +1600,8 @@ if $UI_PRINT_PLAN && [[ "$COMMAND" != "ui" ]]; then
 fi
 
 # Host selection applies to the commands that render or pull; list-groups,
-# sync, and help ignore --host. Group selection only applies to link and all.
+# list-hosts, sync, and help ignore --host. Group selection only applies to
+# link and all.
 if [[ "$COMMAND" == "render" || "$COMMAND" == "link" || \
       "$COMMAND" == "pull" || "$COMMAND" == "all" ]]; then
   resolve_host || exit 1
@@ -1484,6 +1619,7 @@ case "$COMMAND" in
   render) cmd_render "$DRY_FLAG" ;;
   link)  cmd_link "$DRY_FLAG" ;;
   list-groups) cmd_list_groups ;;
+  list-hosts)  cmd_list_hosts ;;
   sync)  cmd_sync "${SYNC_ARGS[@]+"${SYNC_ARGS[@]}"}" ;;
   ui)    cmd_ui ;;
   all)   cmd_all "$DRY_FLAG" ;;

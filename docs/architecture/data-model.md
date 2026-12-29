@@ -14,7 +14,7 @@ Nothing persists between cases.
 | `<sb>/bin/` | directory | the requested fakes only: `ollama` (0755), `opencode` (0755) |
 | `<sb>/tools/` | directory | symlinks to the resolved host paths of the fixed tool set A-5 |
 | `<sb>/tmp/` | directory | `TMPDIR` for the commands, so `tempfile.mkstemp` and `verify` scratch trees stay inside the sandbox |
-| `<sb>/custom_llm/` | directory, optional | default custom-overlay fixture location (`<repo>/../custom_llm`); created only by a case, never by `create()` |
+| `<sb>/custom_llm/` | directory, optional | default custom-overlay fixture location (`<repo>/../custom_llm`); a case places `AGENTS.md`, `skills/`, and/or `hosts/<name>.jsonc` here; created only by a case, never by `create()` |
 | `<sb>/ollama.log` | file, optional | one `pull <model>` argv line per fake `ollama` invocation |
 | `<sb>/opencode.log` | file, optional | one argv line per fake `opencode` invocation |
 | `<sb>/env.json` | file | the environment a case can patch before running commands |
@@ -90,4 +90,10 @@ run that creates and removes a temporary file inside the sandbox is a failure.
   `tests/profiles/other.jsonc`, copied to `<sb>/repo/hosts/fixture.jsonc` and
   `<sb>/repo/hosts/other.jsonc` by `create()`.
 - A host profile created by a case lives at `<sb>/repo/hosts/<name>.jsonc`,
-  beside the two fixture profiles.
+  beside the two fixture profiles, or at `<sb>/custom_llm/hosts/<name>.jsonc`
+  for an overlay profile.
+- A **host entry** (the picker's unit, MOD-0004) is `(label, origin, spec)`:
+  `origin` is `none`, `repo`, `custom_llm`, or `path`; `spec` is the exact
+  value passed to `--host` (`none`, a bare name, or an absolute path); `label`
+  is the Screen 1 text. A **host spec** is resolved by the IF-0001 "Host spec"
+  table to a regular profile file.

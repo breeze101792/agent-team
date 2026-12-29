@@ -21,7 +21,7 @@ tests/
 ├── test_sync.py        cases: sync CLI
 ├── test_all.py         cases: all, and the opt-in real verify
 ├── test_compat.py      cases: bash 3.2 rule
-├── test_overlay.py     cases: custom overlay (`../custom_llm`, T-0200…T-0217)
+├── test_overlay.py     cases: custom overlay (`../custom_llm`, T-0200…T-0217, overlay hosts T-0231…T-0237, T-0245…T-0249)
 └── test_harness.py     cases: harness self-tests and clean baseline
 ```
 

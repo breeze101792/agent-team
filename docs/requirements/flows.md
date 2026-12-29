@@ -42,18 +42,21 @@
 
 ## F5 — Add host-specific prompt text or skills
 
-- **Trigger:** the machine needs its own system-prompt text or personal
-  skills, outside this repo.
+- **Trigger:** the machine needs its own system-prompt text, personal skills,
+  or a private host profile, outside this repo.
 - **Steps:**
-  1. Create `<repo>/../custom_llm/AGENTS.md` (plain markdown) and/or
-     `<repo>/../custom_llm/skills/<name>/SKILL.md`, or point `CUSTOM_LLM_DIR`
-     at another folder (F5 in `features/custom-llm.md`).
-  2. `bash setup.sh link opencode,claude,codex --host <host> --dry-run`.
-  3. `bash setup.sh link opencode,claude,codex --host <host>` and restart the
-     tools.
+  1. Create `<repo>/../custom_llm/AGENTS.md` (plain markdown),
+     `<repo>/../custom_llm/skills/<name>/SKILL.md`, and/or
+     `<repo>/../custom_llm/hosts/<name>.jsonc`, or point `CUSTOM_LLM_DIR` at
+     another folder (F-OVL-4 in `features/custom-llm.md`).
+  2. `bash setup.sh list-hosts` to see the host rows and their specs.
+  3. `bash setup.sh link opencode,claude,codex --host <spec> --dry-run`.
+  4. `bash setup.sh link opencode,claude,codex --host <spec>` and restart the
+     tools. The picker (`setup.sh ui`) lists the same hosts with an origin tag.
 - **Failure:** a name collision with a repo skill exits 1 with
   `Custom skill name collision: <name>`; nothing from the overlay is linked
-  until the name is changed.
+  until the name is changed. A host spec that does not resolve exits 1 with
+  `Unknown host: <spec> (...)`.
 - **Codex note:** Codex has no include file; its prompt text is rendered into
   `~/.codex/config.toml`. Editing `AGENTS.md` later needs
-  `setup.sh render --host <host>` (or another `link`).
+  `setup.sh render --host <spec>` (or another `link`).

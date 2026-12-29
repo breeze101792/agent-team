@@ -40,27 +40,32 @@ names the profile, the key path, and the variable, never the value. The general
 sources are never expanded.
 
 A render with no host profile refuses to replace a target that was generated
-from one: pass the same `--host NAME` to keep it, or `--host none` to downgrade
-deliberately.
+from one: pass the profile's absolute path as `--host` to keep it (the error
+names it), or `--host none` to downgrade deliberately.
 
 Requires Python 3.11+ for `tomllib`.
 
 Usage:
-    render-configs.py [--host NAME] [--repo DIR] [--custom-dir DIR]
+    render-configs.py [--host SPEC] [--repo DIR] [--custom-dir DIR]
                       [--check | --dry-run | --verify]
                       [--backup-if-foreign] [TOOL...]
-    render-configs.py --pull [--host NAME] [--repo DIR]
+    render-configs.py --pull [--host SPEC] [--repo DIR] [--custom-dir DIR]
     render-configs.py --print-target TOOL
     render-configs.py --print-marker TOOL
 
-A standalone custom overlay folder, read for the Codex prompt only, resolves
-`--custom-dir`, then `CUSTOM_LLM_DIR`, then `<repo>/../custom_llm`. When it holds
-an `AGENTS.md`, the composed `developer_instructions` is the general value, one
-blank line, then the trimmed overlay text, written as one TOML string. The
-overlay is part of `--check` and `--dry-run` drift.
+A standalone custom overlay folder resolves `--custom-dir`, then
+`CUSTOM_LLM_DIR`, then `<repo>/../custom_llm`. When it holds an `AGENTS.md`,
+the composed `developer_instructions` is the general value, one blank line,
+then the trimmed overlay text, written as one TOML string; the overlay is part
+of `--check` and `--dry-run` drift. Its `hosts/` directory holds host profiles
+that a bare `--host NAME` reads when the repo has no `hosts/NAME.jsonc`.
 
 TOOL is opencode, claude, or codex; the default is all three in that order.
-`--host none`, or no `--host`, composes the general source alone. `--pull`
+A host spec is `none`, an absolute path to a profile file, or a bare name
+resolved `hosts/<name>.jsonc` first, then `<overlay>/hosts/<name>.jsonc`.
+The generated marker names the canonical profile file: `hosts/<file>` when it
+is directly under the repo's `hosts/`, else its absolute path; every `--host`
+hint prints that absolute path. `--pull`
 prints the host profile's pull entries. `--print-target` and `--print-marker`
 print one tool's target path or generated marker and exit.
 
@@ -114,10 +119,14 @@ TARGET_FILES = {
 # the auth token. Only their owner reads those; codex carries no secret.
 TARGET_MODES = {"opencode": 0o600, "claude": 0o600, "codex": 0o644}
 HOSTS_DIR = "hosts"
+HOST_SUFFIX = ".jsonc"
+HOST_SPEC_SEP = "/"
+HOST_SPEC_ABSOLUTE = "/"
 GENERAL_ONLY = "none"
-# The standalone custom overlay folder, read for the Codex prompt text.
-# `setup.sh` passes its resolved folder as --custom-dir; otherwise the
-# environment and then the default sibling path decide.
+# The standalone custom overlay folder, read for the Codex prompt text and for
+# bare-name host lookup in `<overlay>/hosts/`. `setup.sh` passes its resolved
+# folder as --custom-dir; otherwise the environment and then the default
+# sibling path decide.
 CUSTOM_DIR_ENV = "CUSTOM_LLM_DIR"
 CUSTOM_DIR_NAME = "custom_llm"
 CUSTOM_PROMPT_NAME = "AGENTS.md"
@@ -132,8 +141,9 @@ GENERATED_KEY = "_generated"
 BACKUP_SUFFIX = ".bak"
 BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 TEMP_PREFIX = ".render-"
-# The host a generated marker names: `hosts/<NAME>.jsonc` in its source label.
-HOST_MARKER = re.compile(rf"{HOSTS_DIR}/(?P<host>[^/\s\"]+)\.jsonc")
+# The parts of a generated marker around the profile label: `<source> + <label>`.
+MARKER_FROM = " from "
+MARKER_END = " — do not edit"
 # An environment reference in a host profile string.
 ENV_REFERENCE = re.compile(r"\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)\}")
 
@@ -336,21 +346,21 @@ def deep_merge(base: Any, override: Any) -> Any:
     return merged
 
 
-def source_label(tool: str, host_name: str | None) -> str:
+def source_label(tool: str, host_label: str | None) -> str:
     source = SOURCE_FILES[tool].as_posix()
-    if host_name is None:
+    if host_label is None:
         return f"{source} (no host profile)"
-    return f"{source} + {HOSTS_DIR}/{host_name}.jsonc"
+    return f"{source} + {host_label}"
 
 
-def marker_line(tool: str, host_name: str | None) -> str:
+def marker_line(tool: str, host_label: str | None) -> str:
     """The identifying first line of an opencode or codex target."""
-    return f"{MARKER_PREFIXES[tool]} from {source_label(tool, host_name)} — do not edit"
+    return f"{MARKER_PREFIXES[tool]} from {source_label(tool, host_label)} — do not edit"
 
 
-def marker_value(host_name: str | None) -> str:
+def marker_value(host_label: str | None) -> str:
     """The `_generated` value that marks a claude target."""
-    return f"{SCRIPT_LABEL} from {source_label('claude', host_name)} — do not edit"
+    return f"{SCRIPT_LABEL} from {source_label('claude', host_label)} — do not edit"
 
 
 def is_generated(tool: str, text: str) -> bool:
@@ -360,32 +370,58 @@ def is_generated(tool: str, text: str) -> bool:
     return text.split("\n", 1)[0].startswith(MARKER_PREFIXES[tool])
 
 
-def marker_source(tool: str, text: str) -> str:
-    """The line of `text` that carries the generated marker."""
+def marker_text(tool: str, text: str) -> str:
+    """The marker string a generated target carries, decoded."""
     if tool != "claude":
         return text.split("\n", 1)[0]
+    try:
+        document = json.loads(text)
+    except ValueError:
+        document = None
+    if isinstance(document, dict):
+        value = document.get(GENERATED_KEY)
+        return value if isinstance(value, str) else ""
+    # A damaged generated file still carries the marker text: fall back to the
+    # line that holds it so the downgrade guard stays closed.
     for line in text.splitlines():
         if MARKER_PREFIXES["claude"] in line:
             return line
     return ""
 
 
-def installed_host(tool: str, text: str) -> str | None:
-    """The host profile `text` was rendered from, or None for a hostless target."""
+def marker_label(tool: str, text: str) -> str | None:
+    """The profile label a generated target's marker names, or None."""
     if not is_generated(tool, text):
         return None
-    match = HOST_MARKER.search(marker_source(tool, text))
-    return match.group("host") if match else None
+    marker = marker_text(tool, text)
+    start = marker.find(MARKER_FROM)
+    end = marker.rfind(MARKER_END)
+    if start < 0 or end <= start:
+        return None
+    label = marker[start + len(MARKER_FROM) : end]
+    _, sep, profile = label.partition(" + ")
+    return profile if sep and profile else None
 
 
-def refuse_downgrade(item: Rendered, current: str) -> None:
+def installed_profile(tool: str, text: str, repo: Path) -> Path | None:
+    """The canonical host profile file a generated target was rendered from."""
+    label = marker_label(tool, text)
+    if label is None:
+        return None
+    path = Path(label)
+    if not path.is_absolute():
+        path = repo / path
+    return canonical(path)
+
+
+def refuse_downgrade(item: Rendered, current: str, repo: Path) -> None:
     """Reject a hostless render over a target that a host profile generated."""
-    host = installed_host(item.tool, current)
-    if host is None:
+    profile = installed_profile(item.tool, current, repo)
+    if profile is None:
         return
     raise ConfigError(
-        f"{item.tool}: {item.target} was rendered from {HOSTS_DIR}/{host}.jsonc;"
-        f" re-run with --host {host} to keep it, or"
+        f"{item.tool}: {item.target} was rendered from {profile};"
+        f" re-run with --host {profile} to keep it, or"
         f" with --host {GENERAL_ONLY} to downgrade deliberately"
     )
 
@@ -532,20 +568,20 @@ def host_section(name: str, host: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def compose_opencode(
-    general: dict[str, Any], section: dict[str, Any], host_name: str | None
+    general: dict[str, Any], section: dict[str, Any], host_label: str | None
 ) -> str:
     merged = deep_merge(general, section)
-    header = marker_line("opencode", host_name)
+    header = marker_line("opencode", host_label)
     return f"{header}\n{json.dumps(merged, indent=2, ensure_ascii=False)}\n"
 
 
 def compose_claude(
-    general: dict[str, Any], section: dict[str, Any], host_name: str | None
+    general: dict[str, Any], section: dict[str, Any], host_label: str | None
 ) -> str:
     # The host profile is validated to hold nothing but `env`, so the merge
     # carries every key it has.
     merged = deep_merge(general, section)
-    merged[GENERATED_KEY] = marker_value(host_name)
+    merged[GENERATED_KEY] = marker_value(host_label)
     return json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -673,7 +709,7 @@ def apply_custom_prompt(
 def compose_codex(
     text: str,
     host: dict[str, Any] | None,
-    host_name: str | None,
+    host_label: str | None,
     custom_text: str = "",
 ) -> str:
     lines = text.split("\n")
@@ -693,7 +729,7 @@ def compose_codex(
         general_value = codex_developer_value(text)
         lines = apply_custom_prompt(lines, general_value, custom_text, insert_at)
     body = "\n".join(collapse_blank_lines(lines))
-    return f"{marker_line('codex', host_name)}\n{body}"
+    return f"{marker_line('codex', host_label)}\n{body}"
 
 
 def validate(tool: str, source: Path, text: str) -> None:
@@ -714,7 +750,7 @@ def validate(tool: str, source: Path, text: str) -> None:
 def render(
     tool: str,
     repo: Path,
-    host_name: str | None,
+    host_label: str | None,
     host: dict[str, Any] | None,
     custom_text: str = "",
 ) -> Rendered:
@@ -722,13 +758,13 @@ def render(
     try:
         section = host_section(tool, host)
         if tool == "codex":
-            text = compose_codex(read_text(source), host, host_name, custom_text)
+            text = compose_codex(read_text(source), host, host_label, custom_text)
         else:
             general = load_jsonc(source)
             if not isinstance(general, dict):
                 raise ConfigError(f"{source}: top level must be a JSON object")
             compose = compose_opencode if tool == "opencode" else compose_claude
-            text = compose(general, section, host_name)
+            text = compose(general, section, host_label)
         validate(tool, source, text)
     except ConfigError as exc:
         raise ConfigError(f"{tool}: {exc}") from None
@@ -738,24 +774,71 @@ def render(
 def render_all(
     tools: list[str],
     repo: Path,
-    host_name: str | None,
+    host_label: str | None,
     host: dict[str, Any] | None,
     custom_text: str = "",
 ) -> list[Rendered]:
     """Compose and validate every target before the first one is touched."""
-    return [render(tool, repo, host_name, host, custom_text) for tool in tools]
+    return [render(tool, repo, host_label, host, custom_text) for tool in tools]
+
+
+def canonical(path: Path) -> Path:
+    """The canonical absolute path, symlinks resolved where they exist."""
+    try:
+        return path.resolve()
+    except OSError:
+        return Path(os.path.abspath(str(path)))
 
 
 def resolve_custom_dir(repo: Path, explicit: str | None) -> Path:
     """The custom overlay folder: --custom-dir, then the environment, then
-    the sibling of the repository. Absolute with `..` collapsed."""
+    the sibling of the repository. Canonical, matching setup.sh: symlinks and
+    `..` are resolved when the folder exists."""
     if explicit:
         raw = explicit
     elif os.environ.get(CUSTOM_DIR_ENV):
         raw = os.environ[CUSTOM_DIR_ENV]
     else:
         raw = str(repo.parent / CUSTOM_DIR_NAME)
-    return Path(os.path.abspath(os.path.expanduser(raw)))
+    return canonical(Path(os.path.expanduser(raw)))
+
+
+def profile_label(repo: Path, path: Path) -> str:
+    """The marker label of a canonical profile file: `hosts/<file>` when it is
+    directly under the canonical repo hosts/ directory, else its absolute path."""
+    if path.parent == canonical(repo / HOSTS_DIR):
+        return f"{HOSTS_DIR}/{path.name}"
+    return str(path)
+
+
+def resolve_host_path(
+    repo: Path, spec: str | None, custom_dir: Path
+) -> Path | None:
+    """The canonical profile file a host spec selects, or None for no host.
+
+    An absolute path reads that file; a bare name reads
+    `<repo>/hosts/<name>.jsonc` first, then `<overlay>/hosts/<name>.jsonc`.
+    """
+    if not spec:
+        return None
+    if HOST_SPEC_SEP in spec:
+        if not spec.startswith(HOST_SPEC_ABSOLUTE):
+            raise ConfigError(
+                f"host spec must be a bare name or an absolute path: {spec}"
+            )
+        path = Path(spec)
+        if not path.is_file():
+            raise ConfigError(f"host: {spec}: no such host profile")
+        return canonical(path)
+    candidates = (
+        repo / HOSTS_DIR / f"{spec}{HOST_SUFFIX}",
+        custom_dir / HOSTS_DIR / f"{spec}{HOST_SUFFIX}",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return canonical(candidate)
+    joined = " or ".join(str(candidate) for candidate in candidates)
+    raise ConfigError(f"host: {joined}: no such host profile")
 
 
 def custom_prompt(custom_dir: Path) -> str:
@@ -772,11 +855,11 @@ def custom_prompt(custom_dir: Path) -> str:
     return text.strip()
 
 
-def load_host(repo: Path, host_name: str | None) -> dict[str, Any] | None:
-    if host_name is None:
+def load_host(path: Path | None) -> dict[str, Any] | None:
+    """Load, validate, and expand the profile at `path`; None for no host."""
+    if path is None:
         return None
-    path = repo / HOSTS_DIR / f"{host_name}.jsonc"
-    if not path.exists():
+    if not path.is_file():
         raise ConfigError(f"host: {path}: no such host profile")
     try:
         profile = load_jsonc(path)
@@ -839,13 +922,19 @@ def scope_label(tools: list[str]) -> str:
     return f"({', '.join(tools)})"
 
 
-def rerun_hint(host_name: str | None, rendered: list[Rendered]) -> str:
-    """A command that updates the targets without dropping the installed host."""
+def rerun_hint(
+    host_path: Path | None, rendered: list[Rendered], repo: Path
+) -> str:
+    """A command that updates the targets without dropping the installed host.
+
+    The hint always names the canonical absolute profile path, whichever spec
+    selected it, so a later overlay or repo change cannot select another file.
+    """
     command = f"bash {SETUP_LABEL} render"
-    host = host_name
+    host = host_path
     if host is None:
         for item in rendered:
-            host = installed_host(item.tool, read_target(item.target))
+            host = installed_profile(item.tool, read_target(item.target), repo)
             if host is not None:
                 break
     return command if host is None else f"{command} --host {host}"
@@ -1011,16 +1100,17 @@ def cmd_pull(host: dict[str, Any] | None) -> int:
 
 def cmd_check(
     repo: Path,
-    host_name: str | None,
+    host_path: Path | None,
     host: dict[str, Any] | None,
     tools: list[str],
     custom_text: str = "",
 ) -> int:
-    rendered = render_all(tools, repo, host_name, host, custom_text)
+    host_label = None if host_path is None else profile_label(repo, host_path)
+    rendered = render_all(tools, repo, host_label, host, custom_text)
     drifted = scan(rendered)
     scope = scope_label(tools)
     if drifted:
-        hint = rerun_hint(host_name, rendered)
+        hint = rerun_hint(host_path, rendered, repo)
         print(f"\n{drifted} target(s) drifted {scope}. Run {hint} to update.")
         return EXIT_DRIFT
     print(f"\nAll targets up to date {scope}.")
@@ -1029,19 +1119,20 @@ def cmd_check(
 
 def cmd_dry_run(
     repo: Path,
-    host_name: str | None,
+    host_path: Path | None,
     host: dict[str, Any] | None,
     tools: list[str],
     custom_text: str = "",
 ) -> int:
-    rendered = render_all(tools, repo, host_name, host, custom_text)
+    host_label = None if host_path is None else profile_label(repo, host_path)
+    rendered = render_all(tools, repo, host_label, host, custom_text)
     drifted = scan(rendered)
     scope = scope_label(tools)
     if not drifted:
         print(f"\nAll targets up to date {scope} — dry run, nothing written.")
         return EXIT_OK
     print(f"\n{drifted} target(s) would change {scope} — dry run, nothing written.")
-    print(f"Run {rerun_hint(host_name, rendered)} to update.")
+    print(f"Run {rerun_hint(host_path, rendered, repo)} to update.")
     return EXIT_OK
 
 
@@ -1060,11 +1151,12 @@ def cmd_install(
     backup_foreign: bool,
     verify: bool,
     guard_downgrade: bool,
+    repo: Path,
 ) -> int:
     # A hostless render must not silently replace what a host profile generated.
     if guard_downgrade:
         for item in rendered:
-            refuse_downgrade(item, read_target(item.target))
+            refuse_downgrade(item, read_target(item.target), repo)
     # Verification, then backup, then replace: nothing outside this order.
     if verify:
         for item in rendered:
@@ -1103,8 +1195,10 @@ def cmd_print_marker(tool: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     summary = (__doc__ or "").strip().split("\n", 1)[0]
     parser = argparse.ArgumentParser(description=summary)
-    parser.add_argument("--host", metavar="NAME",
-                        help="host profile at hosts/NAME.jsonc (default: none)")
+    parser.add_argument("--host", metavar="SPEC",
+                        help="host profile: a bare NAME (repo hosts/NAME.jsonc"
+                             " first, then overlay hosts/NAME.jsonc) or an"
+                             " absolute path to a profile file (default: none)")
     parser.add_argument("--repo", metavar="DIR",
                         help="repository root (default: the script's parent)")
     parser.add_argument("--custom-dir", metavar="DIR",
@@ -1137,13 +1231,15 @@ def main(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
     default_repo = Path(__file__).resolve().parent.parent
     repo = Path(args.repo).resolve() if args.repo else default_repo
-    host_name = None if args.host in (None, GENERAL_ONLY) else args.host
+    spec = None if args.host in (None, GENERAL_ONLY) else args.host
     try:
         if args.print_target is not None:
             return cmd_print_target(args.print_target)
         if args.print_marker is not None:
             return cmd_print_marker(args.print_marker)
-        host = load_host(repo, host_name)
+        custom_dir = resolve_custom_dir(repo, args.custom_dir)
+        host_path = resolve_host_path(repo, spec, custom_dir)
+        host = load_host(host_path)
         if args.pull:
             return cmd_pull(host)
         tools = select_tools(args.tools)
@@ -1151,22 +1247,23 @@ def main(argv: list[str]) -> int:
         # must not block a render of the other tools.
         custom_text = ""
         if "codex" in tools:
-            custom_text = custom_prompt(
-                resolve_custom_dir(repo, args.custom_dir)
-            )
+            custom_text = custom_prompt(custom_dir)
         if args.check:
-            return cmd_check(repo, host_name, host, tools, custom_text)
+            return cmd_check(repo, host_path, host, tools, custom_text)
         if args.dry_run:
-            return cmd_dry_run(repo, host_name, host, tools, custom_text)
-        rendered = render_all(tools, repo, host_name, host, custom_text)
+            return cmd_dry_run(repo, host_path, host, tools, custom_text)
+        host_label = None if host_path is None else profile_label(repo, host_path)
+        rendered = render_all(tools, repo, host_label, host, custom_text)
         # Without --backup-if-foreign, `--verify` is a report: compose, verify,
         # install nothing. With it, verify is the install path's first step.
         if args.verify and not args.backup_if_foreign:
             return cmd_verify(rendered)
-        # An explicit `--host none` is a deliberate downgrade; a missing --host
-        # is not, so only the latter is guarded.
-        guard = host_name is None and args.host != GENERAL_ONLY
-        return cmd_install(rendered, args.backup_if_foreign, args.verify, guard)
+        # An explicit `--host none` is a deliberate downgrade; a missing or
+        # empty --host is not, so only the latter is guarded.
+        guard = not spec and args.host != GENERAL_ONLY
+        return cmd_install(
+            rendered, args.backup_if_foreign, args.verify, guard, repo
+        )
     except ConfigError as exc:
         print(f"render-configs: {exc}", file=sys.stderr)
         return EXIT_ERROR

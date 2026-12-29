@@ -28,6 +28,7 @@ described in `README.md` at the repo root.
 | ADR-0005 | [architecture/decisions/ADR-0005-opt-in-real-verify.md](architecture/decisions/ADR-0005-opt-in-real-verify.md) | final |
 | ADR-0006 | [architecture/decisions/ADR-0006-bash-tui.md](architecture/decisions/ADR-0006-bash-tui.md) | final |
 | ADR-0007 | [architecture/decisions/ADR-0007-custom-overlay.md](architecture/decisions/ADR-0007-custom-overlay.md) | final |
+| ADR-0008 | [architecture/decisions/ADR-0008-overlay-host-profiles.md](architecture/decisions/ADR-0008-overlay-host-profiles.md) | accepted, pending build |
 | IF-0001 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0005 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0006 | [contracts/cli.md](contracts/cli.md) | final |
@@ -77,6 +78,18 @@ one line in `opencode/opencode.jsonc` and `claude/CLAUDE.md`. Spec in
 [requirements/features/custom-llm.md](requirements/features/custom-llm.md),
 requirements REQ-OVL-001…008, contract IF-0005, decision ADR-0007, cases
 T-0200…T-0217.
+
+## Feature addition — overlay host profiles and `list-hosts`
+
+`<overlay>/hosts/<name>.jsonc` carries machine-local host profiles. A bare
+`--host <name>` reads `hosts/<name>.jsonc` first, then `<overlay>/hosts/<name>.jsonc`; an
+absolute path reads that file directly. `setup.sh list-hosts` prints every
+profile as `<origin>  <spec>`; the picker shows `custom_llm` rows tagged and a
+shadowed overlay copy as its absolute path. The generated marker and downgrade
+guard name the resolved profile path. Spec in
+[requirements/features/custom-llm.md](requirements/features/custom-llm.md),
+requirements REQ-OVL-009…012 and REQ-UI-021…023, contract IF-0001 "Host spec"
+and "`list-hosts` output", decision ADR-0008, cases T-0231…T-0249.
 
 ## Open questions
 

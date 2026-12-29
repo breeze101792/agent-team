@@ -123,6 +123,27 @@ The **remembered selection** is the last applied pick, read from
 field for it. A remembered field that does not validate against the host or
 group table is ignored for that field, and the default above applies.
 
+## Host row
+
+The Host row cycles every entry the host table carries (MOD-0004): `none`, the
+repo profiles, the `custom_llm` overlay profiles (when `<overlay>/hosts/`
+exists), and an ad-hoc absolute-path seed. The row shows a label; the plan
+carries the entry's spec, which the review screen prints.
+
+| Entry | Label shown |
+| --- | --- |
+| no host | `none` |
+| overlay profile (including the shadowed copy of a same-name repo profile) | `<name> (custom)` |
+| repo profile, name not `none` | `<name>` |
+| repo profile named `none` | `<name> (repo)` |
+| ad-hoc absolute-path seed | `<stem> (path)` |
+
+A same-name clash therefore appears twice — the overlay entry first (with its
+absolute-path spec), then the repo entry, whose bare name is what bare-name
+resolution picks. The label is truncated to the row width like any other value; the
+absolute path never appears on Screen 1, only in the composed command on
+Screen 2, wrapped as usual.
+
 ## Screen 2 - review
 
 ```

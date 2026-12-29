@@ -254,14 +254,15 @@ no host over a machine that already has a host profile installed is refused
 (exit 2): a forgotten `--host` must not strip the provider out of a working
 setup. Pass `--host none` to downgrade on purpose.
 
-A standalone overlay folder adds this machine's own prompt text and skills
-without adding them to this repo. It defaults to `../custom_llm`; set
-`CUSTOM_LLM_DIR` to point elsewhere.
+A standalone overlay folder adds this machine's own prompt text, skills, and
+host profiles without adding them to this repo. It defaults to `../custom_llm`;
+set `CUSTOM_LLM_DIR` to point elsewhere.
 
 ```
 custom_llm/
 ├── AGENTS.md                 extra system-prompt text
-└── skills/<name>/SKILL.md    one directory per personal skill
+├── skills/<name>/SKILL.md    one directory per personal skill
+└── hosts/<name>.jsonc        machine-local host profile (same schema as hosts/)
 ```
 
 `setup.sh link` links the prompt to `~/.config/opencode/LOCAL.md` and
@@ -273,6 +274,15 @@ text to `developer_instructions` and you must run `setup.sh render --host <host>
 again after editing it. The first `setup.sh link` creates the folder and its
 `skills/` when they are absent; it writes nothing else. A skill name that
 collides with a repo skill stops the run with exit 1.
+
+An overlay host profile is selected like any other: a bare `--host <name>` reads
+`hosts/<name>.jsonc` first, then `<overlay>/hosts/<name>.jsonc`, and an absolute
+path (`--host /path/to/profile.jsonc`) reads that file. `setup.sh list-hosts`
+prints every profile as `<origin>  <spec>`, and the picker (`setup.sh ui`) shows
+the same hosts, the `custom_llm` rows tagged; an overlay profile with the same
+name as a repo profile is listed with its absolute path so both stay selectable. A
+generated config's marker names the profile file it was rendered from; a
+hostless render refuses to overwrite it and hints the absolute path to pass.
 
 Skills and commands are grouped. The group is a directory under `skills/`:
 `core` holds the skills that work anywhere and every command except `/webapp`,
@@ -292,7 +302,10 @@ new agents and rules only appear after a restart.
 ## Host profiles
 
 A host profile is the only file in this repo that names a model provider or a
-model ID. One file per machine, `hosts/<host>.jsonc`. The general config files
+model ID. One file per machine, `hosts/<host>.jsonc`, or a private one in the
+overlay at `<overlay>/hosts/<host>.jsonc`. A bare `--host <name>` reads the
+repo copy first, then the overlay copy; `--host /absolute/path.jsonc` reads that
+file. `setup.sh list-hosts` lists every profile with its origin. The general config files
 (`opencode/opencode.jsonc`, `claude/settings.json`, `codex/config.toml`) hold
 only settings that are the same everywhere.
 

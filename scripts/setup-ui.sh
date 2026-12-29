@@ -21,6 +21,12 @@ UI_STATE="$ROOT/.ui-state"
 
 HOST_NONE="none"
 HOST_SUFFIX=".jsonc"
+HOST_ORIGIN_NONE="none"
+HOST_ORIGIN_REPO="repo"
+HOST_ORIGIN_CUSTOM="custom_llm"
+HOST_ORIGIN_PATH="path"
+HOST_LABEL_CUSTOM="custom"
+HOST_FLAG="--host"
 GROUP_ALL="all"
 GROUP_CORE="core"
 # Tool names are restated here because bash cannot enumerate setup.sh's `case`;
@@ -87,7 +93,13 @@ STATE_GROUPS=""
 
 UI_MODE="$MODE_SETUP"
 UI_HOST=0
+# Parallel host entries: the spec passed to --host, its origin, and the label
+# shown on the Host row.
 UI_HOSTS=()
+UI_HOST_ORIGINS=()
+UI_HOST_LABELS=()
+UI_HOST_IDX=-1
+UI_HOST_LABEL=""
 UI_GROUPS=()
 UI_TOOL_ON=()
 UI_TOOL_DETECTED=()
@@ -420,27 +432,119 @@ ui_tty_ok() {
 
 # --- discovery ---
 
-# The glob runs in a subshell with C collation for byte order; the UI itself
-# keeps the user's locale so `${#}` counts characters for the frame.
+# The host table comes from `setup.sh list-hosts`: one `<origin>  <spec>` line
+# per profile, split at the first run of two spaces (a spec may hold a single
+# space). The UI never resolves the overlay folder itself.
 ui_discover_hosts() {
-  local out="" name
-  out="$(
-    LC_ALL=C
-    for path in "$ROOT"/hosts/*"$HOST_SUFFIX"; do
-      if [[ ! -f "$path" ]]; then
-        continue
-      fi
-      name="${path##*/}"
-      printf '%s\n' "${name%"$HOST_SUFFIX"}"
-    done
-  )"
+  local out="" line origin spec idx
+  if ! out="$(bash "$SETUP_SH" list-hosts)"; then
+    fail "list-hosts failed; cannot build the host table"
+    exit 2
+  fi
   UI_HOSTS=("$HOST_NONE")
-  while IFS= read -r name; do
-    if [[ -z "$name" ]]; then
+  UI_HOST_ORIGINS=("$HOST_ORIGIN_NONE")
+  UI_HOST_LABELS=("$HOST_NONE")
+  while IFS= read -r line; do
+    if [[ -z "$line" ]]; then
       continue
     fi
-    UI_HOSTS+=("$name")
+    case "$line" in
+      *"  "*) ;;
+      *)
+        fail "Unexpected list-hosts row: $line"
+        exit 2
+        ;;
+    esac
+    origin="${line%%  *}"
+    spec="${line#*  }"
+    case "$origin" in
+      "$HOST_ORIGIN_REPO"|"$HOST_ORIGIN_CUSTOM") ;;
+      *)
+        fail "Unexpected list-hosts row: $line"
+        exit 2
+        ;;
+    esac
+    if [[ -z "$spec" ]]; then
+      fail "Unexpected list-hosts row: $line"
+      exit 2
+    fi
+    UI_HOSTS+=("$spec")
+    UI_HOST_ORIGINS+=("$origin")
+    UI_HOST_LABELS+=("")
   done <<< "$out"
+  for idx in "${!UI_HOSTS[@]}"; do
+    if [[ "${UI_HOST_ORIGINS[$idx]}" == "$HOST_ORIGIN_NONE" ]]; then
+      continue
+    fi
+    ui_host_label_for "${UI_HOST_ORIGINS[$idx]}" "${UI_HOSTS[$idx]}"
+    UI_HOST_LABELS[$idx]="$UI_HOST_LABEL"
+  done
+}
+
+# The profile stem a spec names: the bare name itself, or the basename of an
+# absolute profile path without the .jsonc suffix.
+ui_host_stem() {
+  local spec="$1" base="$1"
+  case "$spec" in
+    */*) base="${spec##*/}"; base="${base%"$HOST_SUFFIX"}" ;;
+  esac
+  printf '%s' "$base"
+}
+
+# Index of the host entry whose spec is $1: UI_HOST_IDX, or status 1.
+ui_host_find() {
+  local spec="$1" idx
+  UI_HOST_IDX=-1
+  for idx in "${!UI_HOSTS[@]}"; do
+    if [[ "${UI_HOSTS[$idx]}" == "$spec" ]]; then
+      UI_HOST_IDX="$idx"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Sets UI_HOST_LABEL for one entry. A repo row carries its origin only when its
+# stem is `none`; a custom_llm row always does.
+ui_host_label_for() {
+  local origin="$1" spec="$2" stem
+  stem="$(ui_host_stem "$spec")"
+  case "$origin" in
+    "$HOST_ORIGIN_CUSTOM") UI_HOST_LABEL="$stem ($HOST_LABEL_CUSTOM)" ;;
+    "$HOST_ORIGIN_REPO")
+      if [[ "$stem" == "$HOST_NONE" ]]; then
+        UI_HOST_LABEL="$stem ($HOST_ORIGIN_REPO)"
+      else
+        UI_HOST_LABEL="$stem"
+      fi
+      ;;
+    *) UI_HOST_LABEL="$stem ($HOST_ORIGIN_PATH)" ;;
+  esac
+}
+
+# A host spec representable as a plan word: `none`, a bare name, or an
+# absolute path, in the charset [A-Za-z0-9._/-] (no leading `/` on a bare name).
+ui_host_word_ok() {
+  case "$1" in
+    ''|*[!A-Za-z0-9._/-]*) return 1 ;;
+    /) return 1 ;;
+    /*) return 0 ;;
+    */*) return 1 ;;
+  esac
+  return 0
+}
+
+# An ad-hoc absolute-path seed: representable as a plan word and an existing
+# regular file. Anything else is not a host entry.
+ui_host_adhoc_ok() {
+  case "$1" in
+    /*) ;;
+    *) return 1 ;;
+  esac
+  if ! ui_host_word_ok "$1"; then
+    return 1
+  fi
+  [[ -f "$1" ]]
 }
 
 # One row of `list-groups` is "name  count  members"; `all` is the union, not a
@@ -480,20 +584,20 @@ ui_discover_groups() {
 
 # --- remembered selection ---
 
+# Soft state check: a valid spec must also be representable as a plan word, so
+# a remembered host can never make the picker exit 2.
 ui_state_host_ok() {
-  local spec="$1" idx
+  local spec="$1"
   if [[ "$spec" == "$HOST_NONE" ]]; then
     return 0
   fi
-  if [[ -z "$spec" ]]; then
+  if [[ -z "$spec" ]] || ! ui_host_word_ok "$spec"; then
     return 1
   fi
-  for idx in "${!UI_HOSTS[@]}"; do
-    if [[ "${UI_HOSTS[$idx]}" == "$spec" ]]; then
-      return 0
-    fi
-  done
-  return 1
+  if ui_host_find "$spec"; then
+    return 0
+  fi
+  ui_host_adhoc_ok "$spec"
 }
 
 ui_state_tools_ok() {
@@ -722,12 +826,19 @@ ui_seed_host() {
     UI_HOST=0
     return 0
   fi
-  for idx in "${!UI_HOSTS[@]}"; do
-    if [[ "${UI_HOSTS[$idx]}" == "$spec" ]]; then
-      UI_HOST="$idx"
-      return 0
-    fi
-  done
+  if ui_host_find "$spec"; then
+    UI_HOST="$UI_HOST_IDX"
+    return 0
+  fi
+  if ui_host_adhoc_ok "$spec"; then
+    idx=${#UI_HOSTS[@]}
+    UI_HOSTS+=("$spec")
+    UI_HOST_ORIGINS+=("$HOST_ORIGIN_PATH")
+    ui_host_label_for "$HOST_ORIGIN_PATH" "$spec"
+    UI_HOST_LABELS+=("$UI_HOST_LABEL")
+    UI_HOST="$idx"
+    return 0
+  fi
   fail "Unknown host: $spec"
   return 1
 }
@@ -908,11 +1019,26 @@ build_plan() {
   if [[ "$mode" != "$MODE_CHECK" && "$UI_DRY" == 1 ]]; then
     UI_PLAN+=(--dry-run)
   fi
+  ui_plan_words_ok || return 2
+  return 0
+}
+
+# Validates every word of UI_PLAN. The value after --host is a host spec: a
+# bare name or an absolute path; every other word is a plain plan word.
+ui_plan_words_ok() {
+  local word prev="" bad
   for word in "${UI_PLAN[@]}"; do
-    if ! ui_plan_word_ok "$word"; then
-      fail "Invalid plan word: $word"
-      return 2
+    bad=0
+    if [[ "$prev" == "$HOST_FLAG" ]]; then
+      ui_host_word_ok "$word" || bad=1
+    elif ! ui_plan_word_ok "$word"; then
+      bad=1
     fi
+    if [[ $bad -eq 1 ]]; then
+      fail "Invalid plan word: $word"
+      return 1
+    fi
+    prev="$word"
   done
   return 0
 }
@@ -1138,7 +1264,7 @@ ui_row_line() {
       ui_finish "$cur"
       ;;
     host)
-      ui_setting_row "$cur" "Host" "${UI_HOSTS[$UI_HOST]}"
+      ui_setting_row "$cur" "Host" "${UI_HOST_LABELS[$UI_HOST]}"
       ;;
     dry)
       if [[ "$UI_DRY" == 1 ]]; then

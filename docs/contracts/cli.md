@@ -13,13 +13,14 @@ Entry: `bash setup.sh [options] <command> [args]` (`setup.sh:126-249`).
 | Input | Result |
 | --- | --- |
 | no command | with no arguments at all and both stdin and stdout a terminal, runs `ui`; otherwise runs `all` (`setup.sh:1416-1426`) |
-| `pull`, `render`, `link`, `list-groups`, `sync`, `all`, `ui`, `help` | selects the command |
+| `pull`, `render`, `link`, `list-groups`, `list-hosts`, `sync`, `all`, `ui`, `help` | selects the command |
 | first non-flag, non-command word after `link`/`all` | tool list, comma-separated (`setup.sh:1401-1409`) |
-| `--host N`, `--host=N` | host profile; second occurrence is an error |
+| `--host N`, `--host=N` | host spec (see "Host spec"); second occurrence is an error |
 | `--host` with no value, `--group` with no value | error, exit 1 (`setup.sh:1359`, `:1168`) |
 | `--group N`, `--group=N` | group list; second occurrence is an error |
 | `--dry-run` | read-only preview for `pull`, `render`, `link`, `all`; for `sync` see IF-0003 |
 | `--check` on any command other than `render` | error, exit 1 (`setup.sh:1430-1432`) |
+| `--host` or `--group` on `list-hosts` | ignored, like `list-groups` |
 | `--print-plan` | only with `ui`; prints the composed plan; needs no TTY; on any other command, error, exit 1 (`setup.sh:1436-1439`) |
 | `--check` together with `--dry-run` on `render` | `--check` wins: reports drift and exits 1, writes nothing (`setup.sh:423-425`) |
 | `-h`, `--help`, `help` | prints usage, exit 0 |
@@ -34,13 +35,41 @@ Entry: `bash setup.sh [options] <command> [args]` (`setup.sh:126-249`).
 | `setup sync --dry-run apply …` | `apply … --dry-run` |
 | `setup --dry-run sync apply …` (no `--dry-run` already) | `apply --dry-run …` |
 
+### Host spec
+
+A host selection value (`--host`, `HOST_PROFILE`) is one of the forms below.
+The same forms and resolution order apply in `setup.sh` and
+`scripts/render-configs.py` (`--host`), so one spec selects the same file in
+both. `<overlay>` is the resolved overlay folder (IF-0005); `<repo>` is the
+canonical directory holding `setup.sh` (or `--repo` for the renderer). A
+profile must be a regular file (`-f` / `Path.is_file()`); a missing path, a
+directory, or any other non-regular file fails as a missing spec.
+
+Canonicalisation is identical in both scripts: `<overlay>` is the canonical
+path of the folder when it exists (symlinks and `..` resolved), else its
+normalised absolute path; the selected profile file is canonicalised before it
+is read, compared, labelled, or named in a message.
+
+| Spec form | Resolves to |
+| --- | --- |
+| `none` | no host profile (deliberate downgrade) |
+| absolute path (starts with `/`) | that file (any name; `.jsonc` not required), canonicalised |
+| value with `/` that is not absolute | error: a host spec must be a bare name or an absolute path |
+| bare name (non-empty, no `/`) | `<repo>/hosts/<name>.jsonc` when it is a regular file, else `<overlay>/hosts/<name>.jsonc` when it is a regular file — the repo copy wins a same-name overlay copy |
+| empty | no host profile (existing behaviour, unchanged) |
+
+- A missing spec exits 1 from `setup.sh` (message begins `Unknown host: <spec> (` and names every candidate path tried) and 2 from `render-configs.py` (`host: <paths>: no such host profile`, candidates joined with ` or `).
+- A relative-path spec exits 1 / 2 with a message containing `host spec must be a bare name or an absolute path`.
+- An absent or non-directory `<overlay>` contributes no overlay hosts; it is never an error and never created by a lookup.
+- The name lookup scans only `*.jsonc` regular files for the list (`list-hosts`), but resolution by bare name checks the same `<overlay>/hosts/<name>.jsonc` path directly, so a non-`.jsonc` file in an overlay hosts dir is ignored by the list and never reached by a bare name.
+
 ### Host and group selection
 
 | Rule | Source |
 | --- | --- |
 | host = `--host`, else `HOST_PROFILE`, else none; `--host none` means deliberate no-host | `setup.sh:1170-1194` |
-| a host name must resolve to `hosts/<name>.jsonc`; missing → exit 1, message names the path | `setup.sh:1184-1189` |
-| host selection applies to `render`, `link`, `pull`, `all` only; `list-groups`, `sync`, `help` ignore it; `ui` receives the raw spec as a seed and validates it itself (MOD-0004) | `setup.sh:1443-1446` |
+| host spec resolution follows the "Host spec" table; missing → exit 1, relative path → exit 1 | `setup.sh` `resolve_host` |
+| host selection applies to `render`, `link`, `pull`, `all` only; `list-groups`, `list-hosts`, `sync`, `help` ignore it; `ui` receives the raw spec as a seed and validates it itself (MOD-0004) | `setup.sh:1443-1446` |
 | group = `--group`, else `SKILL_GROUP`, else `all`; `ui` receives `--group`/`SKILL_GROUP` as a seed and validates it itself (MOD-0004) | `setup.sh:1145-1162`, `:1231-1233` |
 | `ui` seed order: flag, then `HOST_PROFILE`/`SKILL_GROUP`, then `<repo>/.ui-state`, then the default; only the flag and environment specs exit 1 when bad | MOD-0004 |
 | `all` combined with another group, an empty name, or an unknown name → exit 1 | `setup.sh:1103-1134` |
@@ -55,13 +84,25 @@ Entry: `bash setup.sh [options] <command> [args]` (`setup.sh:126-249`).
 | `render` with renderer missing | — | "Render helper not found" | — | none | `setup.sh:321-330` |
 | `link [tools]` | entries linked and each tool's config rendered | unknown tool; failed non-fatal entry | renderer error → stops that tool before its remaining entries; a missing `file` source or missing `entries`/`tree` source → "Source not found", entries already linked for that tool stay | per-entry symlinks in a real destination dir; foreign entry → `.bak`; our stale links removed; see IF-0001a | `setup.sh:1218-1247`, `:476-611`, `:614-721` |
 | `list-groups` | prints one line per group then `all`: `name  count  members` | — | — | none | `setup.sh:1204-1216` |
+| `list-hosts` | prints one line per selectable host profile: `<origin>  <spec>` | — | — | none | `setup.sh` `cmd_list_hosts` |
 | `sync …` | see IF-0003 | drift or audit failure; setup-level usage error | helper usage/format error | mirror files on `apply` only | `setup.sh:1260-1290` |
 | `sync` with helper missing | — | "Sync helper not found" | — | none | `setup.sh:1262-1265` |
-| `ui` | quit from a menu; `--print-plan` printed the plan | bad seed (`--host`/`--group` spec), not a TTY, or `TERM=dumb` | discovery failure (`list-groups` failed), invalid argv word | `<repo>/.ui-state` written after an exit-0, non-dry `setup`/`render`/`pull`/`full` run that the UI launched (IF-0006); a run inside the UI otherwise has the effect of the command it composes, run in the foreground; a run's result never changes the UI exit code | MOD-0004, `docs/ui/screens.md` |
+| `ui` | quit from a menu; `--print-plan` printed the plan | bad seed (`--host`/`--group` spec), not a TTY, or `TERM=dumb` | discovery failure (`list-groups` or `list-hosts` failed or printed an unexpected row), invalid argv word | `<repo>/.ui-state` written after an exit-0, non-dry `setup`/`render`/`pull`/`full` run that the UI launched (IF-0006); a run inside the UI otherwise has the effect of the command it composes, run in the foreground; a run's result never changes the UI exit code | MOD-0004, `docs/ui/screens.md` |
 | `ui --print-plan` | prints one `bash <repo>/setup.sh …` line per selectable mode, in mode order, then exits | bad `--host`/`--group` seed | discovery failure | none; reads `<repo>/.ui-state` as a seed | MOD-0004, `docs/ui/screens.md` |
 | `ui` with `--host`, `--group`, `--dry-run` | forwarded raw to the UI as seeds for the initial selection; `setup.sh` does not resolve them for `ui` | — | — | none | MOD-0004 |
 | `all` | `pull` then `link` for the default tool (`opencode`) | first failure | renderer error | as `pull` + `link` | `setup.sh:1249-1254` |
 | `help` | prints usage | — | — | none | `setup.sh:126-248` |
+
+### `list-hosts` output
+
+| Rule |
+| --- |
+| one line per regular `*.jsonc` file in `<repo>/hosts/` and in `<overlay>/hosts/` when the overlay hosts directory exists; a directory or other non-regular entry named `*.jsonc` is skipped |
+| line format: `<origin>  <spec>` — origin first, then the first run of two spaces, then the spec to end of line; a spec may contain single spaces; `<origin>` is `repo` or `custom_llm`; `<spec>` is a value the "Host spec" table resolves back to that file |
+| `<spec>` is the bare `<name>` for the entry bare-name resolution picks (every `repo` entry, and a `custom_llm` entry with no same-name `repo` entry); a shadowed `custom_llm` entry's spec is the canonical absolute path of its file; a profile whose stem is `none` always gets its canonical absolute path, because bare `none` is the downgrade spec and never resolves to a profile |
+| order: by profile name (file stem) in `LC_ALL=C` byte order; for an equal name, `custom_llm` before `repo`; implemented in bash only (no external `sort`/`ls`; A-5 closed PATH) |
+| absent or non-directory `<overlay>` contributes no rows and is not an error; no file or directory is created |
+| ignores `--host`, `--group`, `--dry-run`; exit 0 |
 
 ### IF-0001a — link effects
 
@@ -85,8 +126,11 @@ Entry: `bash setup.sh [options] <command> [args]` (`setup.sh:126-249`).
 
 ## IF-0002 — `scripts/render-configs.py`
 
-Entry: `render-configs.py [--host NAME] [--repo DIR] [mode] [TOOL...]`
-(`scripts/render-configs.py:1103-1176`).
+Entry: `render-configs.py [--host SPEC] [--repo DIR] [mode] [TOOL...]`
+(`scripts/render-configs.py:1103-1176`). `--host SPEC` takes a host spec per
+the IF-0001 "Host spec" table, resolved with the overlay folder this invocation
+uses (`--custom-dir`, else `CUSTOM_LLM_DIR`, else `<repo>/../custom_llm`), so
+`--host <spec>` and `setup.sh --host <spec>` select the same file.
 
 | Mode | Writes | Exit |
 | --- | --- | --- |
@@ -100,16 +144,18 @@ Entry: `render-configs.py [--host NAME] [--repo DIR] [mode] [TOOL...]`
 | `--print-target TOOL` | nothing; prints the expanded target path | 0; 2 |
 | `--print-marker TOOL` | nothing; prints the generated marker | 0; 2 |
 | `--repo DIR` | resolves the repo root from `DIR` instead of the script's parent | — |
-| `--custom-dir DIR` | uses `DIR` as the overlay folder for the Codex append (IF-0005); overrides `CUSTOM_LLM_DIR`; `setup.sh` always passes its resolved folder | — |
+| `--custom-dir DIR` | uses `DIR` as the overlay folder for the Codex append and for bare-name host lookup (IF-0005); overrides `CUSTOM_LLM_DIR`; `setup.sh` always passes its resolved folder | — |
 
 | Rule | Source |
 | --- | --- |
 | all tools named in one invocation are composed and validated before the first write | `render-configs.py:738-746`, `:959-992` |
 | target modes: opencode 0600, claude 0600, codex 0644 | `:108` |
 | generation marker: first-line comment for opencode/codex, `_generated` key for claude | `:331-346` |
+| the marker names the resolved profile file, not the spec string: its canonical path directly under the canonical `<repo>/hosts/` → `hosts/<file name>`; otherwise the canonical absolute path. The label sits between ` from ` and ` — do not edit` on the marker line (or in `_generated`) and is read back by that format, not by a `hosts/` regex, so labels with spaces or other characters parse. The same file selected by bare name, symlinked path, or absolute path produces byte-identical target text and a clean `--check` | IF-0002 |
 | a generated target gets no backup; a foreign regular target is renamed to the first free `.bak` / `.bak.1` / `.bak.2`… | `:875-907` |
 | a symlink target is replaced by a regular file via `os.replace`; its referent is not written | `:208-221`, `:885-890` |
-| hostless render over a host-generated target → exit 2, no write; `--host none` allowed | `:366-376`, `:1058` |
+| hostless render over a host-generated target → exit 2, no write; `--host none` allowed; the message names the profile path the target was rendered from and prints `re-run with --host <canonical absolute profile path> to keep it, or with --host none to downgrade deliberately` (a repo-relative marker label is resolved against `repo` for this hint) | `:366-376`, `:1058` |
+| every `--host` hint the renderer prints (`rerun_hint` after `--check`/`--dry-run`, and the downgrade guard) names the canonical absolute profile path, whether the host came from `--host`, from the marker, or from no host at all, so a later overlay or repo change cannot make the hint select a different file | IF-0002 |
 | `${NAME}` expanded from the environment; unset or empty → exit 2 naming profile, key path, variable | `:469-507` |
 | unknown host-profile key or wrong type → exit 2 | `:395-466` |
 | opencode verify: exit non-zero, config path absent from stdout (`:786-787`), or `kind=invalid` diagnostic naming the path → exit 2; `kind=unsupported` passes | `:778-798`, `:848-873` |
@@ -137,7 +183,7 @@ a bare `sync-agents.py` — is an argparse usage error, exit 2.
 | hard findings: foreign frontmatter key (`MIRROR_KEYS`), a `model` key, a host-profile model ID as a whole token | `:81-104`, `:438-469` |
 | advisory findings (missing optional key, another tool's mechanism named) do not change the exit code; `audit` prints status `warn` (`:491`), `check` prints `review` (`:607`) | `:438-469`, `:488-494` |
 | an agent with no mirror file is reported `missing` by `list` and `no mirror` by `check`; the opencode-only primaries `build`, `design`, `plan` have no mirror | `:602-612`, `:693-699` |
-| the audit reads its model IDs through the renderer's host loader | `:416-435` |
+| the audit reads its model IDs through the renderer's host loader: every regular `repo/hosts/*.jsonc` file and, when `<overlay>/hosts/` exists, every regular overlay `*.jsonc` profile (overlay canonicalised by the renderer's rule, `CUSTOM_LLM_DIR` honoured, no new flag); each profile is loaded by its canonical absolute path so a same-name overlay copy is still read as itself; a profile that fails to load fails the audit, and no model ID in any loaded profile fails it | `:416-435`, IF-0005 |
 | frontmatter keys other than `description` are preserved by `apply` | `:510-540` |
 
 ## IF-0005 — custom overlay (`CUSTOM_LLM_DIR`, default `<repo>/../custom_llm`)
@@ -153,8 +199,9 @@ absent; nothing is ever written into it. Design:
 | `--custom-dir DIR` wins when given | `render-configs.py` only |
 | else `CUSTOM_LLM_DIR` when set and non-empty | both |
 | else `<repo>/../custom_llm` (`<repo>` = directory holding `setup.sh`, or `--repo` for the renderer) | both |
-| the result is normalised to an absolute path with `..` collapsed before it is read or linked; a relative value is taken against the command's working directory | both |
+| the result is normalised to an absolute path with `..` collapsed before it is read or linked; a relative value is taken against the command's working directory; when the folder exists, both scripts canonicalise it (symlinks resolved; `setup.sh` `cd` + `pwd -P`, renderer `Path.resolve()`), so a symlinked overlay yields the same path in both | both |
 | `setup.sh` resolves the folder once and passes it to every renderer call as `--custom-dir`, so both processes use the same folder | `setup.sh` |
+| the same resolved folder is where a bare host name falls back to `<overlay>/hosts/<name>.jsonc` when the repo has no `hosts/<name>.jsonc` (IF-0001 "Host spec") | both |
 | absent directory: `setup.sh link` creates it with a `skills/` subdirectory, writes nothing else, creates no overlay links, removes stale ones, and leaves the Codex text unchanged; `render` and `--dry-run` create nothing; a plain file at that path exits 1 | `setup.sh` |
 
 ### Overlay layout
@@ -163,6 +210,7 @@ absent; nothing is ever written into it. Design:
 | --- | --- | --- |
 | `<overlay>/AGENTS.md` | optional file | markdown added to the system prompt; `${NAME}` is literal, not expanded |
 | `<overlay>/skills/<name>/` | optional dirs | one skill per directory, flat-linked like a shared skill |
+| `<overlay>/hosts/<name>.jsonc` | optional files | host profiles, same schema as `<repo>/hosts/<name>.jsonc`; resolved by the IF-0001 "Host spec" table (the repo profile wins a same-name overlay copy anchored by its absolute path); never linked into `$HOME`; never created by `setup.sh` or the renderer |
 
 ### Installed by `setup.sh link` (per tool, after its repo entries)
 
@@ -207,7 +255,7 @@ A hidden file at the repository root, listed in `.gitignore`, written only by
 | --- | --- |
 | lines | `key=value`, one per key, newline-terminated; read with bash builtins, never `sourced` |
 | keys | `host`, `tools`, `groups`; any other key is ignored |
-| `host` | a host profile name under `hosts/`, or `none` |
+| `host` | `none`, a host spec printed by `setup.sh list-hosts` (bare name or absolute profile path), or an absolute path to an existing regular profile file whose text matches the picker's host-word charset (MOD-0004 "Host entries") |
 | `tools` | checked tool names in `UI_TOOLS` order, joined with `,` |
 | `groups` | `all` when every group box was checked, else checked names in `list-groups` order, joined with `,` |
 
@@ -217,7 +265,7 @@ A hidden file at the repository root, listed in `.gitignore`, written only by
 | --- |
 | a missing, unreadable, or symlinked file is empty state; no message, no error |
 | a line with no `=`, an empty value, or an unknown key is ignored |
-| a field that fails validation (unknown host, unknown or empty group or tool name, `all` combined with a name) is ignored and its default applies; other fields are unaffected |
+| a field that fails validation (a host that is not `none`, not a `list-hosts` spec, and not an existing absolute profile file whose text matches the picker's host-word charset; an unknown or empty group or tool name; `all` combined with a name) is ignored and its default applies; other fields are unaffected |
 | a bad state field never exits non-zero; a bad `--host`/`--group` flag or environment seed still exits 1 (IF-0001) |
 | `--print-plan` and the picker seed from the same chain: flag > env > state > default |
 

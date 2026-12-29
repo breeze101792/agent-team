@@ -28,9 +28,9 @@
 | REQ-TEST-022 | T-0004 | covered |
 | REQ-UI-001 | T-0160 | covered |
 | REQ-UI-002 | T-0161, T-0165 | covered |
-| REQ-UI-003 | T-0162 | covered |
+| REQ-UI-003 | T-0162, T-0238, T-0240 | covered |
 | REQ-UI-004 | T-0163, T-0171, T-0172 | covered |
-| REQ-UI-005 | T-0164, T-0170 | covered |
+| REQ-UI-005 | T-0164, T-0170, T-0244 | covered |
 | REQ-UI-006 | T-0166 | covered |
 | REQ-UI-007 | T-0167 | covered |
 | REQ-UI-008 | T-0168 | covered |
@@ -46,6 +46,9 @@
 | REQ-UI-018 | T-0226 | covered |
 | REQ-UI-019 | T-0221, T-0228 | covered |
 | REQ-UI-020 | T-0230 | covered |
+| REQ-UI-021 | T-0238, T-0239, T-0244 | covered |
+| REQ-UI-022 | T-0238, T-0240, T-0241, T-0243, T-0249 | covered |
+| REQ-UI-023 | T-0242, T-0249 | covered |
 | REQ-OVL-001 | T-0200, T-0202, T-0211, T-0217; inspection: `setup.sh` passes its resolved folder as `--custom-dir` on every render | covered |
 | REQ-OVL-002 | T-0201, T-0203, T-0204 | covered |
 | REQ-OVL-003 | T-0201, T-0205 | covered |
@@ -54,6 +57,10 @@
 | REQ-OVL-006 | T-0209 | covered |
 | REQ-OVL-007 | T-0210, T-0213, T-0214 | covered |
 | REQ-OVL-008 | T-0200, T-0201, T-0212 | covered |
+| REQ-OVL-009 | T-0231, T-0232, T-0233, T-0234, T-0245, T-0246 | covered |
+| REQ-OVL-010 | T-0235, T-0247 | covered |
+| REQ-OVL-011 | T-0236 | covered |
+| REQ-OVL-012 | T-0237, T-0248 | covered |
 
 No requirement is unverified.
 
@@ -132,6 +139,22 @@ No requirement is unverified.
 | T-0210, T-0213, T-0214 | REQ-OVL-007 |
 | T-0211, T-0217 | REQ-OVL-001 |
 | T-0212 | REQ-OVL-008 |
+| T-0231–T-0234, T-0245, T-0246 | REQ-OVL-009 |
+| T-0235, T-0247 | REQ-OVL-010 |
+| T-0236 | REQ-OVL-011 |
+| T-0237, T-0248 | REQ-OVL-012 |
+| T-0238 | REQ-UI-003, REQ-UI-021, REQ-UI-022 |
+| T-0239 | REQ-UI-021 |
+| T-0240 | REQ-UI-003, REQ-UI-022 |
+| T-0241 | REQ-UI-022 |
+| T-0242 | REQ-UI-023 |
+| T-0243 | REQ-UI-022 |
+| T-0244 | REQ-UI-005, REQ-UI-021 |
+| T-0245 | REQ-OVL-009 |
+| T-0246 | REQ-OVL-009 |
+| T-0247 | REQ-OVL-010 |
+| T-0248 | REQ-OVL-012 |
+| T-0249 | REQ-UI-022, REQ-UI-023 |
 
 ## Contract → test
 
@@ -149,6 +172,12 @@ No requirement is unverified.
 | IF-0003 sync-agents | T-0002, T-0100–T-0121 |
 | IF-0004a fake `ollama` | T-0030–T-0036, T-0130–T-0132 |
 | IF-0004b fake `opencode` | T-0056–T-0060, T-0150 |
-| IF-0005 overlay resolution, layout, link rules, hooks, Codex append | T-0200–T-0216 |
-| IF-0006 remembered selection format, read, write | T-0218–T-0229 |
+| IF-0001 "Host spec" (bare name repo-first, absolute path, errors) | T-0231–T-0234, T-0245, T-0246 |
+| IF-0001 "`list-hosts` output" | T-0235, T-0247 |
+| IF-0002 marker label and downgrade guard hint, direct CLI | T-0236, T-0245 |
+| IF-0003 audit reads overlay host profiles by absolute path | T-0237, T-0248 |
+| IF-0005 overlay resolution, layout, link rules, hooks, Codex append, overlay hosts | T-0200–T-0216, T-0231–T-0237, T-0245–T-0248 |
+| IF-0006 remembered selection format, read, write (absolute-path host spec, charset) | T-0218–T-0229, T-0242, T-0249 |
 | Screen 1 `r` opens review; hint bar lists it | T-0230 |
+| Screen 1 Host row origin labels | T-0239 |
+| MOD-0004 host discovery, plan host word, ad-hoc path seed, `list-hosts` failure | T-0238–T-0244, T-0249 |

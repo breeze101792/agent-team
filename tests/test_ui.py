@@ -1,12 +1,13 @@
-"""Cases J and K — the `ui` front end (T-0160…T-0172, T-0180…T-0186).
+"""Cases J, K, M, and N — the `ui` front end (T-0160…T-0172, T-0180…T-0191,
+T-0218…T-0244).
 
 The interactive screens need a pty and are otherwise not driven here
 (ADR-0006). These cases cover the contract of `setup.sh ui`: the refusal
 without a terminal, the `--print-plan` dump, the seeds, the tool detection, the
-default group, and the bare-`setup.sh` dispatch (T-0181 is the one case that
-drives a real pty). A dumped line is only accepted when it is a command that
+default group, the bare-`setup.sh` dispatch, the remembered selection, and the
+overlay host table. A dumped line is only accepted when it is a command that
 actually runs, so every line a case depends on is executed in the sandbox
-through the harness (MOD-0004, `docs/testing/cases.md` sections J and K).
+through the harness (MOD-0004, `docs/testing/cases.md` sections J, K, M, N).
 """
 
 from __future__ import annotations
@@ -178,6 +179,73 @@ GROUP_COMMANDS_WITH_EXTRA = (
     '    extra) printf \'%s\' "" ;;\n'
     "    *)    return 1 ;;\n"
 )
+# Section N: overlay host profiles and the picker's host table.
+OVERLAY_HOSTS = "custom_llm/hosts"
+OVERLAY_FIXTURE = f"{OVERLAY_HOSTS}/{HOST}.jsonc"
+OVERLAY_SOLO = f"{OVERLAY_HOSTS}/solo.jsonc"
+OVERLAY_PROVIDER = "overlay-probe"
+OVERLAY_PROFILE = """{
+  "opencode": {
+    "model": "overlay-probe/overlay-model-x",
+    "provider": {
+      "overlay-probe": {
+        "npm": "@ai-sdk/openai-compatible",
+        "name": "Overlay profile",
+        "options": { "baseURL": "http://127.0.0.1:18082/v1" },
+        "models": { "overlay-model-x": { "name": "overlay-model-x" } }
+      }
+    }
+  },
+  "claude": {
+    "env": {
+      "ANTHROPIC_AUTH_TOKEN": "overlay-token",
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:18082"
+    }
+  },
+  "codex": {
+    "model": "overlay-model-x",
+    "model_provider": "overlay-probe-gateway",
+    "model_providers": {
+      "overlay-probe-gateway": {
+        "name": "Overlay gateway",
+        "base_url": "http://127.0.0.1:18082/v1",
+        "wire_api": "responses"
+      }
+    }
+  }
+}
+"""
+SOLO_HOST = "solo"
+EXTRA_PROFILE = "extra.jsonc"
+EXTRA_LABEL = "extra (path)"
+OVERLAY_LABEL = f"{HOST} (custom)"
+REPO_LABEL = HOST
+HOST_ROW = re.compile(r"Host\s+‹\s*(.*?)\s*›")
+HOSTS_DISCOVERY_MESSAGE = "list-hosts failed; cannot build the host table"
+HOSTS_PROBE_STDERR = "list-hosts probe failed"
+HOSTS_BAD_ROW = "bad row"
+HOSTS_BAD_ROW_MESSAGE = f"Unexpected list-hosts row: {HOSTS_BAD_ROW}"
+# T-0244: a `setup.sh` whose `list-hosts` fails or prints a malformed row.
+HOSTS_FAIL_SHIM = """here="."
+case "$0" in
+  */*) here="${0%/*}" ;;
+esac
+if [[ "${1:-}" == "list-hosts" ]]; then
+  printf '%s\\n' "list-hosts probe failed" >&2
+  exit 3
+fi
+exec bash "$here/setup-real.sh" "$@"
+"""
+HOSTS_BAD_ROW_SHIM = """here="."
+case "$0" in
+  */*) here="${0%/*}" ;;
+esac
+if [[ "${1:-}" == "list-hosts" ]]; then
+  printf '%s\\n' "bad row"
+  exit 0
+fi
+exec bash "$here/setup-real.sh" "$@"
+"""
 
 
 def children(sandbox: harness.Sandbox, relpath: str) -> list[str]:
@@ -292,6 +360,25 @@ class UiCases(harness.SandboxTestCase):
         for tool in tools:
             self.assertIn(tool, DETECT_DIRS, f"no config directory for {tool!r}")
             sandbox.write_text(f"{DETECT_DIRS[tool]}/{PROBE_FILE}", "")
+
+    def write_overlay_hosts(
+        self, sandbox: harness.Sandbox, *names: str
+    ) -> None:
+        """Place one minimal overlay host profile per bare name."""
+        for name in names:
+            sandbox.write_text(
+                f"{OVERLAY_HOSTS}/{name}.jsonc", OVERLAY_PROFILE
+            )
+
+    def host_value(self, screen: list[str], report: str) -> str:
+        """The value shown on the picker's Host row in an emulated screen."""
+        for line in screen:
+            match = HOST_ROW.search(line)
+            if match is not None:
+                return match.group(1)
+        self.fail(
+            "no Host row on the screen:\n" + "\n".join(screen) + "\n" + report
+        )
 
     # -- executing a plan line ------------------------------------------
 
@@ -1665,3 +1752,204 @@ class UiCases(harness.SandboxTestCase):
             f"host={HOST}\ntools=claude\ngroups={WEB_GROUP}\n",
             report,
         )
+
+    # -- overlay host profiles in the picker (T-0238…T-0244) -------------
+
+    def test_t0238_the_host_seed_selects_repo_overlay_path_or_overlay_name(
+        self,
+    ) -> None:
+        """T-0238: the plan carries the seed's spec; running it selects that copy."""
+        repo = self.sandbox()
+        self.write_overlay_hosts(repo, HOST, SOLO_HOST)
+        before = repo.snapshot()
+        plan = self.print_plan(repo, HOST_FLAG, HOST)
+        repo.assert_unchanged(before)
+        for words in plan:
+            self.assertEqual(self.flag_value(words, HOST_FLAG), HOST, words)
+        result = self.run_plan_line(repo, self.mode_words(plan, "setup"))
+        self.assertExit(result, 0)
+        target = repo.read_text(fixtures.OPENCODE_TARGET)
+        self.assertIn(fixtures.HOST_PROVIDER, target, result.describe())
+        self.assertNotIn(OVERLAY_PROVIDER, target, result.describe())
+
+        overlay = self.sandbox()
+        self.write_overlay_hosts(overlay, HOST, SOLO_HOST)
+        overlay_profile = os.path.realpath(
+            overlay.path(f"custom_llm/hosts/{HOST}.jsonc")
+        )
+        before = overlay.snapshot()
+        plan = self.print_plan(overlay, HOST_FLAG, overlay_profile)
+        overlay.assert_unchanged(before)
+        for words in plan:
+            self.assertEqual(
+                self.flag_value(words, HOST_FLAG), overlay_profile, words
+            )
+        result = self.run_plan_line(overlay, self.mode_words(plan, "setup"))
+        self.assertExit(result, 0)
+        target = overlay.read_text(fixtures.OPENCODE_TARGET)
+        self.assertIn(OVERLAY_PROVIDER, target, result.describe())
+        self.assertNotIn(fixtures.HOST_PROVIDER, target, result.describe())
+
+        named = self.sandbox()
+        self.write_overlay_hosts(named, HOST, SOLO_HOST)
+        before = named.snapshot()
+        plan = self.print_plan(named, HOST_FLAG, SOLO_HOST)
+        named.assert_unchanged(before)
+        for words in plan:
+            self.assertEqual(
+                self.flag_value(words, HOST_FLAG), SOLO_HOST, words
+            )
+
+    def test_t0239_the_host_row_cycles_repo_to_the_overlay_copy(
+        self,
+    ) -> None:
+        """T-0239: the Host row labels the repo copy, then the overlay copy."""
+        sandbox = self.sandbox(env={"HOST_PROFILE": HOST})
+        self.write_overlay_hosts(sandbox, HOST, SOLO_HOST)
+        before = sandbox.snapshot()
+        marks: list[int] = []
+        # The cursor starts on the Command row; the Host row is one row down.
+        # list-hosts prints the overlay row first, so `h` steps from the repo
+        # entry back to the overlay entry.
+        steps: tuple[PtyStep, ...] = (KEY_DOWN, b"h", KEY_QUIT)
+        status, captured = self.run_in_a_pty(
+            sandbox,
+            ["setup", "ui"],
+            steps=steps,
+            env={"TERM": TERM_XTERM, "LC_ALL": UTF8_LOCALE},
+            marks=marks,
+            timeout=PTY_STEPS_TIMEOUT,
+        )
+        report = f"pty output:\n{self.pty_text(captured)}"
+        self.assertEqual(status, 0, report)
+        self.assertEqual(len(marks), len(steps), report)
+        first = self.screen(captured[: marks[0]], PTY_WINDOW)
+        self.assertEqual(self.host_value(first, report), REPO_LABEL, report)
+        after = self.screen(captured[: marks[2]], PTY_WINDOW)
+        self.assertEqual(self.host_value(after, report), OVERLAY_LABEL, report)
+        sandbox.assert_unchanged(before)
+
+    def test_t0240_an_adhoc_absolute_path_is_a_host_entry(self) -> None:
+        """T-0240: an absolute profile path outside hosts/ plans, links, and labels as path."""
+        sandbox = self.sandbox()
+        sandbox.write_text(EXTRA_PROFILE, OVERLAY_PROFILE)
+        extra = os.path.realpath(sandbox.path(EXTRA_PROFILE))
+        before = sandbox.snapshot()
+        plan = self.print_plan(sandbox, HOST_FLAG, extra)
+        sandbox.assert_unchanged(before)
+        for words in plan:
+            self.assertEqual(self.flag_value(words, HOST_FLAG), extra, words)
+        result = self.run_plan_line(sandbox, self.mode_words(plan, "setup"))
+        self.assertExit(result, 0)
+        self.assertExists(sandbox, fixtures.OPENCODE_AGENTSMD, result)
+        target = sandbox.read_text(fixtures.OPENCODE_TARGET)
+        self.assertIn(OVERLAY_PROVIDER, target, result.describe())
+
+        picker = self.sandbox()
+        picker.write_text(EXTRA_PROFILE, OVERLAY_PROFILE)
+        picker_extra = os.path.realpath(picker.path(EXTRA_PROFILE))
+        picker_before = picker.snapshot()
+        status, captured = self.run_in_a_pty(
+            picker,
+            ["setup", "ui", HOST_FLAG, picker_extra],
+            steps=(KEY_QUIT,),
+            env={"TERM": TERM_XTERM, "LC_ALL": UTF8_LOCALE},
+            timeout=PTY_STEPS_TIMEOUT,
+        )
+        report = f"pty output:\n{self.pty_text(captured)}"
+        self.assertEqual(status, 0, report)
+        screen = self.screen(captured, PTY_WINDOW)
+        self.assertEqual(self.host_value(screen, report), EXTRA_LABEL, report)
+        picker.assert_unchanged(picker_before)
+
+    def test_t0241_a_repo_absolute_path_seed_renders_that_copy(self) -> None:
+        """T-0241: an absolute path to a repo profile plans and installs it."""
+        sandbox = self.sandbox()
+        other = os.path.realpath(
+            sandbox.path(f"repo/hosts/{OTHER_HOST}.jsonc")
+        )
+        before = sandbox.snapshot()
+        plan = self.print_plan(sandbox, HOST_FLAG, other)
+        sandbox.assert_unchanged(before)
+        for words in plan:
+            self.assertEqual(self.flag_value(words, HOST_FLAG), other, words)
+        result = self.run_plan_line(sandbox, self.mode_words(plan, "setup"))
+        self.assertExit(result, 0)
+        target = sandbox.read_text(fixtures.OPENCODE_TARGET)
+        self.assertIn(fixtures.OTHER_PROVIDER, target, result.describe())
+        self.assertNotIn(fixtures.HOST_PROVIDER, target, result.describe())
+
+    def test_t0242_state_stores_the_bare_spec_and_accepts_a_repo_path(
+        self,
+    ) -> None:
+        """T-0242: a run stores the bare Host spec; state accepts a repo path."""
+        sandbox = self.sandbox(fakes=())
+        self.write_overlay_hosts(sandbox, HOST, SOLO_HOST)
+        self.detect_tools(sandbox, ("claude",))
+        status, captured = self.run_ui(sandbox, [HOST_FLAG, HOST])
+        report = f"pty output:\n{self.pty_text(captured)}"
+        self.assertEqual(status, 0, report)
+        self.assertEqual(
+            sandbox.read_text(STATE_FILE),
+            f"host={HOST}\ntools=claude\ngroups={CORE_GROUP}\n",
+            report,
+        )
+
+        seeded = self.sandbox()
+        self.write_overlay_hosts(seeded, HOST, SOLO_HOST)
+        repo_fixture = os.path.realpath(
+            seeded.path(f"repo/hosts/{HOST}.jsonc")
+        )
+        seeded.write_text(STATE_FILE, f"host={repo_fixture}\n")
+        before = seeded.snapshot()
+        plan = self.print_plan(seeded)
+        seeded.assert_unchanged(before)
+        self.assertEqual(len(plan), len(MODES), plan)
+        for words in plan:
+            self.assertEqual(
+                self.flag_value(words, HOST_FLAG), repo_fixture, words
+            )
+
+    def test_t0243_bad_host_seeds_exit_1_and_an_overlay_name_plans(self) -> None:
+        """T-0243: relative or missing seeds exit 1; a bare overlay name plans."""
+        sandbox = self.sandbox()
+        self.write_overlay_hosts(sandbox, SOLO_HOST)
+        before = sandbox.snapshot()
+        relative = sandbox.run(
+            ["setup", "ui", HOST_FLAG, f"hosts/{HOST}.jsonc", "--print-plan"]
+        )
+        self.assertExit(relative, 1)
+        self.assertOnStderr(f"Unknown host: hosts/{HOST}.jsonc", relative)
+        sandbox.assert_unchanged(before)
+        missing = sandbox.run(
+            ["setup", "ui", HOST_FLAG, "/no/such.jsonc", "--print-plan"]
+        )
+        self.assertExit(missing, 1)
+        self.assertOnStderr("Unknown host: /no/such.jsonc", missing)
+        sandbox.assert_unchanged(before)
+        plan = self.print_plan(sandbox, HOST_FLAG, SOLO_HOST)
+        sandbox.assert_unchanged(before)
+        for words in plan:
+            self.assertEqual(
+                self.flag_value(words, HOST_FLAG), SOLO_HOST, words
+            )
+
+    def test_t0244_failed_or_malformed_list_hosts_exits_2(self) -> None:
+        """T-0244: a failed or malformed list-hosts exits 2 with its message."""
+        cases = (
+            (HOSTS_FAIL_SHIM, HOSTS_PROBE_STDERR, HOSTS_DISCOVERY_MESSAGE),
+            (HOSTS_BAD_ROW_SHIM, HOSTS_BAD_ROW, HOSTS_BAD_ROW_MESSAGE),
+        )
+        for shim, stderr_text, message in cases:
+            with self.subTest(message=message):
+                sandbox = self.sandbox()
+                real = sandbox.read_text(SETUP_PATH)
+                sandbox.write_text(SETUP_REAL_PATH, real)
+                self.addCleanup(sandbox.write_text, SETUP_PATH, real)
+                sandbox.write_text(SETUP_PATH, shim)
+                before = sandbox.snapshot()
+                result = sandbox.run(["setup", "ui", "--print-plan"])
+                self.assertExit(result, 2)
+                self.assertOnStderr(stderr_text, result)
+                self.assertOnStderr(message, result)
+                sandbox.assert_unchanged(before)
