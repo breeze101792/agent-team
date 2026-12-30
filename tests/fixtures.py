@@ -33,7 +33,7 @@ TARGETS = (OPENCODE_TARGET, CLAUDE_TARGET, CODEX_TARGET)
 TARGET_MODES = {
     OPENCODE_TARGET: 0o600,
     CLAUDE_TARGET: 0o600,
-    CODEX_TARGET: 0o644,
+    CODEX_TARGET: 0o600,
 }
 
 # -- general sources -----------------------------------------------------

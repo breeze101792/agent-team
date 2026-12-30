@@ -63,6 +63,17 @@
 | REQ-OVL-011 | T-0236 | covered |
 | REQ-OVL-012 | T-0237, T-0248 | covered |
 | REQ-OVL-013 | T-0250 | covered |
+| REQ-HOV-001 | T-0049 | covered |
+| REQ-HOV-002 | T-0253, T-0254 | covered |
+| REQ-HOV-003 | T-0255, T-0256 | covered |
+| REQ-HOV-004 | T-0257, T-0258, T-0259, T-0260 | covered |
+| REQ-HOV-005 | T-0255, T-0264, T-0272 | covered |
+| REQ-HOV-006 | T-0261, T-0262, T-0263 | covered |
+| REQ-HOV-007 | T-0265 | covered |
+| REQ-HOV-008 | T-0266, T-0269 | covered |
+| REQ-HOV-009 | T-0267, T-0268 | covered |
+| REQ-HOV-010 | T-0270 | covered |
+| REQ-HOV-011 | T-0271 | covered |
 
 No requirement is unverified.
 
@@ -160,6 +171,17 @@ No requirement is unverified.
 | T-0250 | REQ-OVL-013, REQ-UI-024 |
 | T-0251 | REQ-UI-024 |
 | T-0252 | REQ-UI-024 |
+| T-0253, T-0254 | REQ-HOV-002 |
+| T-0255, T-0256 | REQ-HOV-003 |
+| T-0257–T-0260 | REQ-HOV-004 |
+| T-0261–T-0263 | REQ-HOV-006 |
+| T-0255, T-0264, T-0272 | REQ-HOV-005 |
+| T-0265 | REQ-HOV-007 |
+| T-0266, T-0269 | REQ-HOV-008 |
+| T-0267, T-0268 | REQ-HOV-009 |
+| T-0270 | REQ-HOV-010 |
+| T-0271 | REQ-HOV-011 |
+| T-0049 | REQ-HOV-001 |
 
 ## Contract → test
 
@@ -189,3 +211,7 @@ No requirement is unverified.
 | IF-0001 `list-custom-skills` output | T-0250 |
 | Screen 1 `Groups` custom row | T-0251 |
 | MOD-0004 custom-skill discovery failure | T-0252 |
+| IF-0002b host-profile overrides (schema, merge, type clash, null/non-finite) | T-0049, T-0253–T-0256 |
+| IF-0002b codex patch (rewrite, insert in table, new table, quoted key, expected-document check, unlocatable key) | T-0257–T-0264, T-0272 |
+| IF-0002b developer_instructions precedence, marker and no-host note, target mode, masking | T-0265–T-0270 |
+| IF-0002b `${NAME}` in new keys | T-0271 |

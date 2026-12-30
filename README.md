@@ -176,7 +176,7 @@ The org is the same everywhere, but each tool exposes it differently.
   approval on request, `workspace-write` sandbox with no sandboxed network,
   multi-agent fan-out enabled with a concurrency cap, and full history
   persistence. It sets no model and no provider: the host profile injects them
-  at the `# @@HOST_SCALARS@@` marker.
+  at the `# @@HOST_SCALARS@@` marker, and may override any other key in it.
 
 ## Setup and sync
 
@@ -320,22 +320,43 @@ only settings that are the same everywhere.
 }
 ```
 
-Each section holds that tool's own config keys verbatim. The profiles in
-`hosts/` are the working examples; copy one and edit the endpoints for a new
-machine, then `bash setup.sh render --host <new>`. The OpenRouter profile keeps
-no key in any config file: opencode and Codex read `OPENROUTER_API_KEY` at
-runtime, and Claude Code reads `ANTHROPIC_AUTH_TOKEN` from its shell.
+Each section holds that tool's own config keys verbatim, at any table depth,
+and any key set there wins over the general file. Top-level keys of the profile
+are only `pull`, `opencode`, `claude`, and `codex`. The merge rule is the same
+for all three tools: objects merge key by key, a scalar or an array replaces
+the general value whole, and there is no delete syntax. An object where the
+general file has a scalar (or the reverse) is an error, as are `null` and a
+non-finite number.
+
+For Codex the renderer parses the general `codex/config.toml`, merges the host
+section over it, and patches the unchanged text: an overridden key is rewritten
+in place, a new key joins its existing table, and a new table is emitted at the
+`@@HOST_SCALARS@@` marker. The composed text must then parse to exactly the
+merged document, or the render fails naming the key. A key the text cannot
+locate — an inline table, an array-of-tables header — is an error naming the
+key and asking for a plain assignment or `[table]` header.
+
+The profiles in `hosts/` are the working examples; copy one and edit the
+endpoints for a new machine, then `bash setup.sh render --host <new>`. The
+OpenRouter profile keeps no key in any config file: opencode and Codex read
+`OPENROUTER_API_KEY` at runtime, and Claude Code reads `ANTHROPIC_AUTH_TOKEN`
+from its shell.
 
 `scripts/render-configs.py` composes and installs:
 
 1. merge the host section over the general file;
 2. validate the result — JSON/TOML parse, plus a structural check of the
-   profile (unknown keys and wrong types are errors, not silent drops);
+   profile (top-level keys, wrong types, object versus scalar, and the codex
+   expected-document check are errors, not silent drops);
 3. for opencode, load the composed file with the real binary in a throwaway
    `HOME`/`XDG` tree, so a bad render cannot break a running session;
 4. rename a hand-written target to `<target>.bak` (never overwriting an
    existing backup), then replace the target atomically;
 5. skip the write when the composed text is unchanged.
+
+All three targets install with mode `0600`: a host profile may carry a
+credential in a Codex table, and diff output masks every credential-shaped
+value while the installed file keeps the real one.
 
 No host profile means no provider and no model: each tool falls back to its own
 default. A hostless render over a machine that already has a host profile

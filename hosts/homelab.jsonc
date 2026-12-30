@@ -6,8 +6,9 @@
 // no model. `setup.sh render --host homelab` composes the two and installs the
 // result into each tool's config folder.
 //
-// Keys are each tool's own config keys, verbatim. A key the tool does not
-// define is a mistake in this file, not a new setting.
+// Keys are each tool's own config keys, verbatim, at any depth. A key set
+// here wins over the general file: objects merge, a scalar or an array
+// replaces the general value.
 
 {
   // Ollama models `setup.sh pull` fetches on this host.
@@ -15,7 +16,8 @@
     "deepseek-v4.1-flash:1214-cloud"
   ],
 
-  // Merged into opencode/opencode.jsonc.
+  // Deep-merged into opencode/opencode.jsonc; any key wins over the general
+  // file.
   "opencode": {
     "model": "ollama/deepseek-v4.1-flash:1214-cloud",
     "provider": {
@@ -105,7 +107,8 @@
     ]
   },
 
-  // Deep-merged into the `env` block of claude/settings.json.
+  // Deep-merged into claude/settings.json; any key wins over the general
+  // file.
   "claude": {
     "env": {
       "ANTHROPIC_AUTH_TOKEN": "ollama",
@@ -121,7 +124,8 @@
     }
   },
 
-  // Scalars replace the @@HOST_SCALARS@@ marker in codex/config.toml.
+  // Merged into codex/config.toml: an existing key is replaced in place, a
+  // new one is emitted at the @@HOST_SCALARS@@ marker.
   // model_providers becomes TOML tables at the end of that file.
   "codex": {
     "model": "deepseek-v4.1-flash:1214-cloud",

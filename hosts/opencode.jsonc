@@ -4,11 +4,13 @@
 // --host opencode` merges it over opencode/opencode.jsonc; the claude and codex
 // sections stay at their general (hostless) values.
 //
-// Keys are each tool's own config keys, verbatim. A key the tool does not
-// define is a mistake in this file, not a new setting.
+// Keys are each tool's own config keys, verbatim, at any depth. A key set
+// here wins over the general file: objects merge, a scalar or an array
+// replaces the general value.
 
 {
-  // Merged into opencode/opencode.jsonc.
+  // Deep-merged into opencode/opencode.jsonc; any key wins over the general
+  // file.
   "opencode": {
     "model": "opencode-go/deepseek-v4.1-flash",
     "policies": [

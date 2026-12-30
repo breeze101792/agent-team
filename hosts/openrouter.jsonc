@@ -8,11 +8,13 @@
 // OPENROUTER_API_KEY at runtime; Claude Code reads ANTHROPIC_AUTH_TOKEN from
 // the shell that launches it.
 //
-// Keys are each tool's own config keys, verbatim. A key the tool does not
-// define is a mistake in this file, not a new setting.
+// Keys are each tool's own config keys, verbatim, at any depth. A key set
+// here wins over the general file: objects merge, a scalar or an array
+// replaces the general value.
 
 {
-  // Merged into opencode/opencode.jsonc.
+  // Deep-merged into opencode/opencode.jsonc; any key wins over the general
+  // file.
   "opencode": {
     "model": "openrouter/anthropic/claude-opus-5.5",
     "provider": {
@@ -34,7 +36,8 @@
     ]
   },
 
-  // Deep-merged into the `env` block of claude/settings.json.
+  // Deep-merged into claude/settings.json; any key wins over the general
+  // file.
   "claude": {
     "env": {
       "ANTHROPIC_API_KEY": "",
@@ -50,7 +53,8 @@
     }
   },
 
-  // Scalars replace the @@HOST_SCALARS@@ marker in codex/config.toml.
+  // Merged into codex/config.toml: an existing key is replaced in place, a
+  // new one is emitted at the @@HOST_SCALARS@@ marker.
   // model_providers becomes TOML tables at the end of that file.
   "codex": {
     "model": "anthropic/claude-opus-5.5",

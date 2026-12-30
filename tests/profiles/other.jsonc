@@ -5,7 +5,8 @@
 // differ from fixture.jsonc, so a case can tell which host was rendered.
 
 {
-  // Merged into opencode/opencode.jsonc.
+  // Deep-merged into opencode/opencode.jsonc; any key wins over the general
+  // file.
   "opencode": {
     "model": "other-provider/other-model:latest",
     "provider": {
@@ -31,7 +32,8 @@
     ]
   },
 
-  // Deep-merged into the `env` block of claude/settings.json.
+  // Deep-merged into claude/settings.json; any key wins over the general
+  // file.
   "claude": {
     "env": {
       "ANTHROPIC_AUTH_TOKEN": "other-token",
@@ -45,7 +47,8 @@
     }
   },
 
-  // Scalars replace the @@HOST_SCALARS@@ marker in codex/config.toml.
+  // Merged into codex/config.toml: an existing key is replaced in place, a
+  // new one is emitted at the @@HOST_SCALARS@@ marker.
   "codex": {
     "model": "other-model:latest",
     "model_provider": "other-gateway",

@@ -228,6 +228,6 @@ Source files to change (`build`), no other product file:
 | `tests/test_ui.py` | UI cases T-0238…T-0244 |
 | `README.md`, `CLAUDE.md` | document `<overlay>/hosts/`, `--host` absolute path, `list-hosts`, and the picker's overlay host labels |
 
-Not changed: the host-profile schema (`HOST_KEYS`), `${NAME}` expansion,
-target paths and modes, overlay prompt/skill behaviour, `link` (it does not
-create `hosts/`), and `.ui-state` keys.
+Not changed by this feature: `${NAME}` expansion, target paths and modes, the
+host-profile schema, overlay prompt/skill behaviour, `link` (it does not create
+`hosts/`), and `.ui-state` keys.

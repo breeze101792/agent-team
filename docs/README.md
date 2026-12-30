@@ -14,6 +14,7 @@ described in `README.md` at the repo root.
 | — | [requirements/scope.md](requirements/scope.md) | final |
 | — | [requirements/flows.md](requirements/flows.md) | final |
 | — | [requirements/features/custom-llm.md](requirements/features/custom-llm.md) | final |
+| — | [requirements/features/host-profile-overrides.md](requirements/features/host-profile-overrides.md) | final |
 | — | [architecture/overview.md](architecture/overview.md) | final |
 | MOD-0001 | [architecture/modules/harness.md](architecture/modules/harness.md) | final |
 | MOD-0002 | [architecture/modules/fakes.md](architecture/modules/fakes.md) | final |
@@ -29,6 +30,7 @@ described in `README.md` at the repo root.
 | ADR-0006 | [architecture/decisions/ADR-0006-bash-tui.md](architecture/decisions/ADR-0006-bash-tui.md) | final |
 | ADR-0007 | [architecture/decisions/ADR-0007-custom-overlay.md](architecture/decisions/ADR-0007-custom-overlay.md) | final |
 | ADR-0008 | [architecture/decisions/ADR-0008-overlay-host-profiles.md](architecture/decisions/ADR-0008-overlay-host-profiles.md) | accepted, pending build |
+| ADR-0009 | [architecture/decisions/ADR-0009-host-profile-overrides.md](architecture/decisions/ADR-0009-host-profile-overrides.md) | final |
 | IF-0001 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0005 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0006 | [contracts/cli.md](contracts/cli.md) | final |
@@ -90,6 +92,18 @@ guard name the resolved profile path. Spec in
 [requirements/features/custom-llm.md](requirements/features/custom-llm.md),
 requirements REQ-OVL-009…012 and REQ-UI-021…023, contract IF-0001 "Host spec"
 and "`list-hosts` output", decision ADR-0008, cases T-0231…T-0249.
+
+## Feature addition — host-profile overrides
+
+A host profile may now name any key of `opencode`, `claude`, and `codex` and
+win over the general source. opencode and claude drop the key whitelist and
+merge the whole section; codex merges into the parsed general `config.toml`,
+patches the text in place, and requires the composed text to parse to exactly
+the merged document. Codex installs at `0600` and diff masking covers
+credential-shaped literals in arrays and tables. Spec in
+[requirements/features/host-profile-overrides.md](requirements/features/host-profile-overrides.md),
+requirements REQ-HOV-001…011, contract IF-0002b, decision ADR-0009, cases
+T-0253…T-0272.
 
 ## Open questions
 

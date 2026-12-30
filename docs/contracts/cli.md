@@ -160,7 +160,7 @@ uses (`--custom-dir`, else `CUSTOM_LLM_DIR`, else `<repo>/../custom_llm`), so
 | Rule | Source |
 | --- | --- |
 | all tools named in one invocation are composed and validated before the first write | `render-configs.py:738-746`, `:959-992` |
-| target modes: opencode 0600, claude 0600, codex 0644 | `:108` |
+| target modes: opencode 0600, claude 0600, codex 0600 (a host profile may carry a credential in a codex table) | `:108`, IF-0002b |
 | generation marker: first-line comment for opencode/codex, `_generated` key for claude | `:331-346` |
 | the marker names the resolved profile file, not the spec string: its canonical path directly under the canonical `<repo>/hosts/` → `hosts/<file name>`; otherwise the canonical absolute path. The label sits between ` from ` and ` — do not edit` on the marker line (or in `_generated`) and is read back by that format, not by a `hosts/` regex, so labels with spaces or other characters parse. The same file selected by bare name, symlinked path, or absolute path produces byte-identical target text and a clean `--check` | IF-0002 |
 | a generated target gets no backup; a foreign regular target is renamed to the first free `.bak` / `.bak.1` / `.bak.2`… | `:875-907` |
@@ -168,11 +168,37 @@ uses (`--custom-dir`, else `CUSTOM_LLM_DIR`, else `<repo>/../custom_llm`), so
 | hostless render over a host-generated target → exit 2, no write; `--host none` allowed; the message names the profile path the target was rendered from and prints `re-run with --host <canonical absolute profile path> to keep it, or with --host none to downgrade deliberately` (a repo-relative marker label is resolved against `repo` for this hint) | `:366-376`, `:1058` |
 | every `--host` hint the renderer prints (`rerun_hint` after `--check`/`--dry-run`, and the downgrade guard) names the canonical absolute profile path, whether the host came from `--host`, from the marker, or from no host at all, so a later overlay or repo change cannot make the hint select a different file | IF-0002 |
 | `${NAME}` expanded from the environment; unset or empty → exit 2 naming profile, key path, variable | `:469-507` |
-| unknown host-profile key or wrong type → exit 2 | `:395-466` |
+| host-profile top-level key outside `pull`/`opencode`/`claude`/`codex`, or a tool section that is not an object → exit 2 naming the key | `:395-466`, IF-0002b |
+| host-profile override rules (any tool key accepted, merge, type clash, `null`, non-finite number, codex patch and expected-document check) → IF-0002b | IF-0002b |
 | opencode verify: exit non-zero, config path absent from stdout (`:786-787`), or `kind=invalid` diagnostic naming the path → exit 2; `kind=unsupported` passes | `:778-798`, `:848-873` |
 | `opencode` absent from `PATH` → warning on stderr, install continues | `:849-853` |
-| diff output masks credential values; installed files keep them | `:714-738` |
-| Codex `developer_instructions`: general value, one blank line, then `<overlay>/AGENTS.md` trimmed, when that file exists and is non-empty; no expansion of `${NAME}`; part of `--check` and `--dry-run` | IF-0005 |
+| diff output masks credential values — any double- or single-quoted string literal matching `sk-`, `Bearer `, `ghp_`, `xox` anywhere on the line, and every literal in the value of a credential-named key (`SECRET_KEY`, also matching a key ending in `_key`/`_pat` or containing `cookie`/`dsn`), including an array value and its continuation lines; installed files keep them | `:714-738`, IF-0002b |
+| Codex `developer_instructions`: merged value (host if set, else general), one blank line, then `<overlay>/AGENTS.md` trimmed, when that file exists and is non-empty; no expansion of `${NAME}`; part of `--check` and `--dry-run` | IF-0005, IF-0002b |
+| existing profiles under `hosts/` and `tests/profiles/` render byte-identical to the previous renderer, including the no-host note for a profile with no `codex` section | IF-0002b |
+
+## IF-0002b — host-profile overrides
+
+A host profile may name any setting of any tool and wins over the general
+source. Spec: `requirements/features/host-profile-overrides.md`.
+
+| Rule | Source |
+| --- | --- |
+| top level is `pull`, `opencode`, `claude`, `codex`; each tool section is an object; `pull` is a list of strings | IF-0002 |
+| every other key in `opencode`, `claude`, `codex` is that tool's own config key, verbatim, at any depth | IF-0002 |
+| remaining shape checks: `opencode.model` string, `opencode.provider` object, `opencode.policies` list of objects, `claude.env` string-to-string map — each only when present | IF-0002 |
+| merge, all three tools: objects recurse; scalars and arrays replace wholesale; no delete syntax; an object/non-object clash exits 2 naming the key path and the general source file | IF-0002 |
+| `null`, `NaN`, `Infinity` in any section → exit 2 naming the key path | IF-0002 |
+| opencode and claude sections are deep-merged as whole sections (key whitelist removed) | IF-0002 |
+| codex section: the general TOML is parsed, deep-merged with the section, and the general text is patched — an existing assignment rewritten in place with its key text, comments above it, and any trailing inline comment kept; a new key inserted after its existing table's last assignment line; a new table emitted at the marker in host-section order (table scalars before child headers, a table with only child tables gets no header of its own, a scalar under an implicit header-prefix parent gets a `[parent]` block at the marker, `model_providers` is an ordinary table and stays last for the checked-in profiles) | IF-0002 |
+| codex value types: string, 64-bit signed integer, boolean, finite float, array of scalars, table; array of objects, nested array, `null`, non-finite float, out-of-range integer → exit 2 naming the full key path; a lone-surrogate string in any section → exit 2 naming the key path | IF-0002 |
+| codex a key that a parsed document has but the text cannot locate (inline table, array-of-tables header, a namespace created by a dotted key with a new child) → exit 2 naming the key path and `keep this key as its own single-line assignment or a [table] header in codex/config.toml` | IF-0002 |
+| composed codex text is parsed and must equal the deep-merged expected document exactly (including `developer_instructions`); mismatch or parse error → exit 2 naming the first differing key path; no target is written | IF-0002 |
+| codex key-path matching is by parsed key path, so `[projects."/home/shaowu"]` is matched by value, not by text; the original key text is kept when its value is rewritten | IF-0002 |
+| marker placement check runs whenever the emitted block contains any `[table]` header | IF-0002 |
+| codex marker: with a non-empty host `codex` section the marker is replaced by the emitted block and dropped when that block is empty; with no host profile or a profile with no `codex` section the marker becomes `CODEX_NO_HOST_NOTE` | IF-0002 |
+| mode repair: a target whose text is unchanged but whose mode differs from its target mode is chmod-ed on the next install | IF-0002 |
+| `${NAME}` expansion covers every string of every section, including new keys; unset or empty → exit 2 naming profile, key path, variable | IF-0002 |
+| error key paths print as `<tool>.` plus dot-joined segments, a segment JSON-quoted unless it matches `[A-Za-z0-9_-]+`, and a list entry as `[index]` | IF-0002 |
 
 ## IF-0003 — `scripts/sync-agents.py`
 

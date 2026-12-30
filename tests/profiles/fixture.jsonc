@@ -11,7 +11,8 @@
     "fixture-model-alpha:13b"
   ],
 
-  // Merged into opencode/opencode.jsonc.
+  // Deep-merged into opencode/opencode.jsonc; any key wins over the general
+  // file.
   "opencode": {
     "model": "fixture-provider/fixture-model-alpha:13b",
     "provider": {
@@ -43,7 +44,8 @@
     ]
   },
 
-  // Deep-merged into the `env` block of claude/settings.json.
+  // Deep-merged into claude/settings.json; any key wins over the general
+  // file.
   "claude": {
     "env": {
       "ANTHROPIC_AUTH_TOKEN": "fixture-token",
@@ -57,7 +59,8 @@
     }
   },
 
-  // Scalars replace the @@HOST_SCALARS@@ marker in codex/config.toml.
+  // Merged into codex/config.toml: an existing key is replaced in place, a
+  // new one is emitted at the @@HOST_SCALARS@@ marker.
   "codex": {
     "model": "fixture-model-alpha:13b",
     "model_provider": "fixture-gateway",
