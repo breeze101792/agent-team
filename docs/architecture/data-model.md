@@ -110,7 +110,8 @@ files.
 | --- | --- | --- |
 | `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events/` | directory, mode 0700 | one file per session; created on first emit |
 | `.../<tool>-<session>.jsonl` | file, append-only | one record per line (IF-0009); mtime is the last event time; pruned after 7 days |
-| `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json` | file, optional, user-owned | event → script entries (IF-0009); never created by setup |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/defaults.json` | symlink, always linked | `<repo>/hooks/agent-events.json`; shipped default event → script entries (IF-0009) |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json` | file, optional, user-owned | event → script entries (IF-0009), merged after `defaults.json`; never created by setup |
 | `~/.config/agent-events/agent-events.py` | symlink | `<repo>/scripts/agent-events.py`, created by `setup.sh link` |
 
 Row state is derived, never stored: the last valid record of a file plus the

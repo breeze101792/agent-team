@@ -7,11 +7,21 @@ installed by that same `setup.sh` path.
 1. `bash setup.sh link opencode,claude,codex --host <spec>` installs the
    `~/.config/agent-events/agent-events.py` symlink, the Claude hook entries in
    `~/.claude/settings.json`, the Codex hook tables in `~/.codex/config.toml`,
-   and the OpenCode plugin. Restart the tools after a config change.
+   and the OpenCode plugin. Config, skill, and agent changes reload without a
+   restart. After changing plugin code (`opencode/plugins/*.ts`), run
+   `opencode service restart`: in OpenCode 2.2.6 the file watcher and
+   `POST /api/location/reload` log `loading plugin` but reuse the already
+   loaded module, so a fresh service process is required. The other pieces need
+   no restart: `agent-events.py` and `notify.sh` are spawned per event and the
+   script config is read on each emit. `setup.sh link` prints this reminder
+   when `opencode` is on `PATH`.
 2. Codex: run `/hooks` once, review the installed entries, and trust them.
    A changed entry is skipped until trusted again.
-3. Optional: write `~/.config/agent-events/config.json` mapping `agent.stop`
-   and `agent.ask` to scripts (IF-0009). A missing file runs no script.
+3. `setup.sh link` installs the shipped default config
+   `~/.config/agent-events/defaults.json` (repo `hooks/agent-events.json`), so
+   `notify.sh` runs on `agent.stop`, `agent.ask`, and `permission.ask` with no
+   further step. Optional: write `~/.config/agent-events/config.json` to add
+   scripts; its entries run after the default entries (IF-0009).
 4. Manual check that the tool fires the hook (not covered by the suite):
    trigger a turn end or a question in each tool, then
    `python3 ~/.config/agent-events/agent-events.py monitor` and confirm the
@@ -25,7 +35,9 @@ installed by that same `setup.sh` path.
    real field names.
 6. OpenCode payload check: ask a question in OpenCode and confirm the record's
    `data.questions` is non-empty (RISK-EVT-3) and the file is
-   `opencode-<session>.jsonl`, not `opencode-unknown.jsonl`.
+   `opencode-<session>.jsonl`, not `opencode-unknown.jsonl`. Also confirm a
+   turn end writes one `agent.stop` record (not one per loaded location) with
+   `cwd` and `title` filled.
 
 Known limits: Codex failed turns are not reported (no `StopFailure` hook);
 Codex `request_user_input` is Plan-mode gated; OpenCode's plugin is dropped by

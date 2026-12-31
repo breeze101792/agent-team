@@ -21,7 +21,7 @@ tests/
 ├── test_sync.py        cases: sync CLI
 ├── test_all.py         cases: all, and the opt-in real verify
 ├── test_compat.py      cases: bash 3.2 rule
-├── test_events.py      cases: agent events, monitor, hook wiring (T-0290…T-0311)
+├── test_events.py      cases: agent events, monitor, hook wiring (T-0290…T-0312)
 ├── test_overlay.py     cases: custom overlay (`../custom_llm`, T-0200…T-0217, overlay hosts T-0231…T-0237, T-0245…T-0249)
 ├── test_harness.py     cases: harness self-tests and clean baseline
 └── test_skills.py      cases: shared skill tree and SKILL-LIST.md index
@@ -96,7 +96,7 @@ Spec: `requirements/features/agent-events.md`. Decision: ADR-0011.
 claude/settings.json hooks ──┐
 codex/config.toml hooks    ──┼──▶ scripts/agent-events.py emit ──▶ state JSONL ──▶ monitor
 opencode/plugins/agent-events.ts ─┘         │
-                                            └──▶ user scripts (config.json)
+                                            └──▶ scripts (defaults.json + config.json)
 ```
 
 | Module | File | Boundary |

@@ -72,3 +72,5 @@ alike. "What the device does" and "what the app does" are the same job.
 ## Shared rules
 
 - Never edit source code, config, or tests, and write only the deliverable you were asked for. Hand any fix to the agent that owns it.
+
+- Write all documents in English only.

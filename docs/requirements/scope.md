@@ -27,7 +27,7 @@
   to per-session JSONL under the XDG state dir and runs scripts the user maps
   to them; `monitor` prints one row per session; `claude/settings.json`,
   `codex/config.toml`, and `opencode/plugins/agent-events.ts` carry the hook
-  wiring; `setup.sh link` installs the script symlink, the hook directory (`<repo>/hooks`, `<overlay>/hooks`), and the optional overlay `agent-events.json`. Cases T-0290…T-0311.
+  wiring; `setup.sh link` installs the script symlink, the hook directory (`<repo>/hooks`, `<overlay>/hooks`), the shipped default config `<repo>/hooks/agent-events.json` as `defaults.json`, and the optional overlay `agent-events.json` as `config.json`, which is merged after the default. Cases T-0290…T-0312.
 
 ## Should-have
 

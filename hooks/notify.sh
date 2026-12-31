@@ -6,6 +6,7 @@
 # and sway with mako/swaync), and falls back to setting the terminal title with
 # OSC 0 on the controlling tty. Never fails the hook: always exits 0.
 #
+# The message is: "<Tool> — <label>" / project (and session title) / body.
 # AGENT_NOTIFY_BACKEND overrides the order: osascript | notify-send | tty | none.
 
 set -u
@@ -13,10 +14,10 @@ set -u
 APP_TITLE="agent-events"
 TITLE_PREFIX="agent-events"
 
-# Print four lines: title, body, AppleScript-escaped title, escaped body.
+# Print six lines: title, subtitle, body, then their AppleScript-escaped copies.
 read_record() {
   python3 -c '
-import json, sys
+import json, os, subprocess, sys
 
 try:
     record = json.loads(sys.argv[1])
@@ -31,6 +32,7 @@ cwd = record.get("cwd") or ""
 title = record.get("title") or ""
 data = record.get("data") if isinstance(record.get("data"), dict) else {}
 
+tool_names = {"opencode": "OpenCode", "claude": "Claude Code", "codex": "Codex"}
 labels = {
     "agent.ask": "Needs answer",
     "permission.ask": "Needs approval",
@@ -46,38 +48,62 @@ if event == "agent.stop":
     elif outcome == "interrupted":
         label = "Interrupted"
 
-body = ""
-questions = data.get("questions")
-if event == "agent.ask" and isinstance(questions, list) and questions:
-    first = questions[0] if isinstance(questions[0], dict) else {}
-    body = first.get("question") or first.get("header") or ""
-if not body:
-    body = title or cwd or event
-if event == "permission.ask":
-    tool_name = data.get("tool")
-    if isinstance(tool_name, str) and tool_name:
-        body = "%s: %s" % (tool_name, body)
-
-headline = "%s — %s" % (label, tool) if tool else label
-
 def clean(text):
     kept = "".join(ch for ch in text if ord(ch) >= 32 and ord(ch) != 127)
     return " ".join(kept.split())[:300]
 
 def apple(text):
-    return text.replace("\\\\", "\\\\\\\\").replace("\"", "\\\\\"")
+    return text.replace("\\", "\\\\").replace("\"", "\\\"")
 
-title_text = clean(headline)
-body_text = clean(body)
-print(title_text)
-print(body_text)
-print(apple(title_text))
-print(apple(body_text))
+def project_name(directory):
+    if not directory:
+        return ""
+    root = ""
+    try:
+        result = subprocess.run(
+            ["git", "-C", directory, "rev-parse", "--show-toplevel"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        )
+        if result.returncode == 0:
+            root = result.stdout.decode("utf-8", "replace").strip()
+    except Exception:
+        root = ""
+    path = (root or directory).rstrip("/")
+    return os.path.basename(path) or path
+
+body = ""
+if event == "agent.ask":
+    questions = data.get("questions")
+    if isinstance(questions, list) and questions:
+        first = questions[0] if isinstance(questions[0], dict) else {}
+        body = first.get("question") or first.get("header") or ""
+elif event == "permission.ask":
+    tool_name = data.get("tool")
+    subject = cwd or title or event
+    if isinstance(tool_name, str) and tool_name:
+        body = "%s: %s" % (tool_name, subject)
+    else:
+        body = subject
+if not body:
+    body = title or cwd or event
+
+headline = "%s — %s" % (tool_names.get(tool, tool) or "Agent", label)
+project = project_name(cwd)
+subtitle = project
+if title and body != title:
+    subtitle = "%s · %s" % (project, title) if project else title
+
+for text in (headline, subtitle, body):
+    print(clean(text))
+for text in (headline, subtitle, body):
+    print(apple(clean(text)))
 ' "$1"
 }
 
 notify_macos() {
-  osascript -e "display notification \"$2\" with title \"$APP_TITLE\" subtitle \"$1\"" >/dev/null 2>&1
+  osascript -e "display notification \"$3\" with title \"$1\" subtitle \"$2\"" >/dev/null 2>&1
 }
 
 notify_linux() {
@@ -91,50 +117,45 @@ notify_tty() {
   return 0
 }
 
-deliver() {
-  title="$1"
-  body="$2"
-  backend="${AGENT_NOTIFY_BACKEND:-}"
-  if [ -n "$backend" ]; then
-    case "$backend" in
-      osascript) notify_macos "$title" "$body" ;;
-      notify-send) notify_linux "$title" "$body" ;;
-      tty) notify_tty "$title" ;;
-      none) ;;
-    esac
-    return 0
-  fi
-  if command -v osascript >/dev/null 2>&1; then
-    notify_macos "$title" "$body"
-    return 0
-  fi
-  if command -v notify-send >/dev/null 2>&1; then
-    notify_linux "$title" "$body"
-    return 0
-  fi
-  notify_tty "$title"
-}
-
 payload="$(cat 2>/dev/null || true)"
 [ -n "$payload" ] || exit 0
 fields="$(read_record "$payload" 2>/dev/null)" || exit 0
 [ -n "$fields" ] || exit 0
 title=""
+subtitle=""
 body=""
 esc_title=""
+esc_subtitle=""
 esc_body=""
 {
   IFS= read -r title
+  IFS= read -r subtitle
   IFS= read -r body
   IFS= read -r esc_title
+  IFS= read -r esc_subtitle
   IFS= read -r esc_body
 } <<EOF
 $fields
 EOF
-if [ "${AGENT_NOTIFY_BACKEND:-}" = "osascript" ] || \
-   { [ -z "${AGENT_NOTIFY_BACKEND:-}" ] && command -v osascript >/dev/null 2>&1; }; then
-  deliver "$esc_title" "$esc_body"
-else
-  deliver "$title" "$body"
+
+summary="$title"
+[ -n "$subtitle" ] && summary="$title — $subtitle"
+
+backend="${AGENT_NOTIFY_BACKEND:-}"
+if [ -z "$backend" ]; then
+  if command -v osascript >/dev/null 2>&1; then
+    backend="osascript"
+  elif command -v notify-send >/dev/null 2>&1; then
+    backend="notify-send"
+  else
+    backend="tty"
+  fi
 fi
+
+case "$backend" in
+  osascript) notify_macos "$esc_title" "$esc_subtitle" "$esc_body" ;;
+  notify-send) notify_linux "$summary" "$body" ;;
+  tty) notify_tty "$summary" ;;
+  none) ;;
+esac
 exit 0

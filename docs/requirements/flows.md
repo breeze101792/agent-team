@@ -69,10 +69,14 @@
   1. `setup.sh link opencode,claude,codex --host <spec>` installs the hook
      entries and the `~/.config/agent-events/agent-events.py` symlink.
   2. On Codex, run `/hooks` once and trust the installed entries.
-  3. Write `~/.config/agent-events/config.json` mapping `agent.stop` and
-     `agent.ask` to the script argv, e.g. `{"scripts": {"agent.ask":
-     [{"cmd": ["/path/notify.sh"], "timeout_s": 5}]}}`.
-  4. Work as usual; each mapped event runs the script with the record on stdin.
+  3. Notifications work with no extra step: `setup.sh link` installs the repo
+     default `~/.config/agent-events/defaults.json` mapping `agent.stop`,
+     `agent.ask`, and `permission.ask` to `notify.sh`. To add a script, write
+     `~/.config/agent-events/config.json` (or `<overlay>/agent-events.json`),
+     e.g. `{"scripts": {"agent.ask": [{"cmd": ["/path/my-hook.sh"],
+     "timeout_s": 5}]}}`; its entries run after the default entries for that
+     event.
+  4. Work as usual; each mapped event runs its scripts with the record on stdin.
 - **Failure:** a script that exits non-zero or exceeds `timeout_s` is ignored
   and killed; the agent is unaffected. `emit` writes nothing on error, so a
   silent hook means check the state directory and the config JSON.

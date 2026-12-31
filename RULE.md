@@ -51,6 +51,12 @@ Agents: ai, build, design, plan
 
 - You never dispatch another primary; the user switches agents. Hand off by telling the user which agent to continue in.
 
+## Language
+
+Agents: arch-designer, design, product-designer, ui-designer
+
+- Write all documents in English only.
+
 ## No hard-coded values
 
 Agents: firmware-engineer, hil-tester, python-engineer, toolchain-engineer, web-engineer

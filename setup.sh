@@ -76,7 +76,10 @@ AGENT_EVENTS_SCRIPT_SRC="$SCRIPT_DIR/scripts/agent-events.py"
 AGENT_EVENTS_SCRIPT_DST="$AGENT_EVENTS_DIR/agent-events.py"
 AGENT_EVENTS_HOOKS_DST="$AGENT_EVENTS_DIR/$CUSTOM_HOOKS_DIR_NAME"
 AGENT_EVENTS_CONFIG_DST="$AGENT_EVENTS_DIR/config.json"
+AGENT_EVENTS_DEFAULTS_DST="$AGENT_EVENTS_DIR/defaults.json"
 REPO_HOOKS_DIR="$SCRIPT_DIR/hooks"
+AGENT_EVENTS_DEFAULTS_SRC="$REPO_HOOKS_DIR/$CUSTOM_EVENTS_NAME"
+HOOK_CONFIG_SUFFIX=".json"
 # True when the user explicitly asked for `--host none`, so the renderer can
 # tell a deliberate downgrade from a forgotten --host.
 HOST_DOWNGRADE=false
@@ -353,6 +356,14 @@ check_lsp_deps() {
     warn "Disable with: export OPENCODE_DISABLE_LSP_DOWNLOAD=true"
   else
     info "All host-required LSP toolchains present."
+  fi
+}
+
+# OpenCode loads plugin code once per process; link only refreshes the
+# symlinks, so changed plugin code needs a service restart.
+hint_opencode_restart() {
+  if command -v opencode >/dev/null 2>&1; then
+    info "OpenCode plugins load at service start; run 'opencode service restart' after changing plugin code."
   fi
 }
 
@@ -790,6 +801,11 @@ link_one() {
   fi
 }
 
+# True when a hooks-directory entry is a config file, not a hook script.
+is_hook_config_name() {
+  [[ "$1" == *"$HOOK_CONFIG_SUFFIX" ]]
+}
+
 # Fail before anything is linked when an overlay hook script shares a name with
 # a repo hook script. One collision stops the whole run.
 check_custom_hook_collisions() {
@@ -800,6 +816,7 @@ check_custom_hook_collisions() {
     [[ -f "$entry" || -L "$entry" ]] || continue
     name="$(basename "$entry")"
     [[ "$name" == .* ]] && continue
+    is_hook_config_name "$name" && continue
     if [[ -e "$REPO_HOOKS_DIR/$name" || -L "$REPO_HOOKS_DIR/$name" ]]; then
       err "Custom hook name collision: $name"
       return 1
@@ -820,6 +837,7 @@ link_hook_dir() {
     [[ -f "$entry" || -L "$entry" ]] || continue
     name="$(basename "$entry")"
     [[ "$name" == .* ]] && continue
+    is_hook_config_name "$name" && continue
     link_custom_one "$AGENT_EVENTS_TOOL" "$entry" "$AGENT_EVENTS_HOOKS_DST/$name" "$dry_run"
   done
   [[ -d "$AGENT_EVENTS_HOOKS_DST" ]] || return 0
@@ -861,6 +879,15 @@ link_custom_events_config() {
   return 0
 }
 
+# Link the repo default agent-events.json as defaults.json. A foreign entry at
+# the destination follows the link rules of IF-0001a.
+link_repo_events_config() {
+  local dry_run="${1:-}"
+  [[ -e "$AGENT_EVENTS_DEFAULTS_SRC" ]] || return 0
+  link_custom_one "$AGENT_EVENTS_TOOL" "$AGENT_EVENTS_DEFAULTS_SRC" \
+    "$AGENT_EVENTS_DEFAULTS_DST" "$dry_run"
+}
+
 # Install the agent-events script, hook scripts, and overlay config. Runs once
 # per link, independent of the selected tools and groups. Args: [--dry-run]
 link_agent_events() {
@@ -886,6 +913,7 @@ link_agent_events() {
   fi
   link_hook_dir "$REPO_HOOKS_DIR" "$dry_run"
   link_hook_dir "$CUSTOM_DIR/$CUSTOM_HOOKS_DIR_NAME" "$dry_run"
+  link_repo_events_config "$dry_run"
   link_custom_events_config "$dry_run"
   return 0
 }
@@ -1568,6 +1596,7 @@ cmd_link() {
   # Only run the LSP check on a real (non-dry-run) opencode link
   if [[ "$opencode_linked" == "true" ]]; then
     check_lsp_deps
+    hint_opencode_restart
   fi
 
   [[ $failed -gt 0 ]] && return 1

@@ -64,6 +64,7 @@ python3 scripts/agent-events.py monitor
 python3 scripts/agent-events.py monitor --json
 ```
 
-State directory: `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events`; user
-script config: `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json`
-(IF-0009). Cases: `python3 -m unittest tests.test_events` (T-0290–T-0311).
+State directory: `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events`; script
+config: `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/defaults.json` (repo
+default) merged with `config.json` (user, IF-0009). Cases:
+`python3 -m unittest tests.test_events` (T-0290–T-0312).

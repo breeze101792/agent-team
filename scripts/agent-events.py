@@ -63,6 +63,7 @@ MONITOR_TAIL_BYTES = 64 * 1024
 
 STATE_SUBDIR = "agent-events"
 CONFIG_SUBDIR = "agent-events"
+DEFAULTS_FILENAME = "defaults.json"
 CONFIG_FILENAME = "config.json"
 HOOKS_SUBDIR = "hooks"
 STATE_GLOB = "*.jsonl"
@@ -175,6 +176,12 @@ class ScriptEntry:
 @dataclass(frozen=True)
 class ScriptConfig:
     total_timeout_s: int
+    scripts: dict[str, tuple[ScriptEntry, ...]]
+
+
+@dataclass(frozen=True)
+class FileConfig:
+    total_timeout_s: int | None
     scripts: dict[str, tuple[ScriptEntry, ...]]
 
 
@@ -421,33 +428,49 @@ def _parse_entry(raw: Any) -> ScriptEntry | None:
     return ScriptEntry(tuple(cmd_raw), timeout)
 
 
-def load_config(config_dir: Path) -> ScriptConfig:
-    empty = ScriptConfig(DEFAULT_TOTAL_TIMEOUT_S, {})
+def _load_file_config(path: Path) -> FileConfig | None:
     try:
-        raw = json.loads((config_dir / CONFIG_FILENAME).read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return empty
+        return None
     if not isinstance(raw, dict):
-        return empty
-    total = raw.get("total_timeout_s", DEFAULT_TOTAL_TIMEOUT_S)
-    if not _valid_timeout(total):
-        return empty
+        return None
+    total: int | None = None
+    if "total_timeout_s" in raw:
+        value = raw["total_timeout_s"]
+        if not _valid_timeout(value):
+            return None
+        total = value
     scripts: dict[str, tuple[ScriptEntry, ...]] = {}
     scripts_raw = raw.get("scripts")
-    if not isinstance(scripts_raw, dict):
-        return ScriptConfig(total, scripts)
-    for event_name, entries_raw in scripts_raw.items():
-        if event_name not in CANONICAL_EVENTS:
+    if isinstance(scripts_raw, dict):
+        for event_name, entries_raw in scripts_raw.items():
+            if event_name not in CANONICAL_EVENTS:
+                continue
+            if not isinstance(entries_raw, list):
+                continue
+            entries: list[ScriptEntry] = []
+            for entry_raw in entries_raw:
+                entry = _parse_entry(entry_raw)
+                if entry is not None:
+                    entries.append(entry)
+            scripts[event_name] = tuple(entries)
+    return FileConfig(total, scripts)
+
+
+def load_config(config_dir: Path) -> ScriptConfig:
+    defaults = _load_file_config(config_dir / DEFAULTS_FILENAME)
+    user = _load_file_config(config_dir / CONFIG_FILENAME)
+    total = DEFAULT_TOTAL_TIMEOUT_S
+    merged: dict[str, tuple[ScriptEntry, ...]] = {}
+    for file_config in (defaults, user):
+        if file_config is None:
             continue
-        if not isinstance(entries_raw, list):
-            continue
-        entries: list[ScriptEntry] = []
-        for entry_raw in entries_raw:
-            entry = _parse_entry(entry_raw)
-            if entry is not None:
-                entries.append(entry)
-        scripts[event_name] = tuple(entries)
-    return ScriptConfig(total, scripts)
+        if file_config.total_timeout_s is not None:
+            total = file_config.total_timeout_s
+        for event_name, entries in file_config.scripts.items():
+            merged[event_name] = merged.get(event_name, ()) + entries
+    return ScriptConfig(total, merged)
 
 
 def resolve_argv(cmd: tuple[str, ...], config_dir: Path) -> list[str]:

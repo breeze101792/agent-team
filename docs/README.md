@@ -134,15 +134,18 @@ None. All decisions are recorded in the ADRs; assumptions are listed in
 
 `scripts/agent-events.py` turns each tool's native hook signal into one
 canonical event record under the XDG state directory
-(`~/.local/state/agent-events/<tool>-<session>.jsonl`) and runs the user's
-mapped scripts from `~/.config/agent-events/config.json`; `monitor` prints one
+(`~/.local/state/agent-events/<tool>-<session>.jsonl`) and runs the scripts
+mapped to it: the shipped default `~/.config/agent-events/defaults.json`
+(`<repo>/hooks/agent-events.json`, which notifies through `hooks/notify.sh`)
+followed by the user's `~/.config/agent-events/config.json`; `monitor` prints one
 row per session (`NEEDS-APPROVAL`, `NEEDS-ANSWER`, `WORKING`, `FAILED`,
 `STOPPED`, `STALE`, `ENDED`). No daemon; observe-only and fail-open. Claude
 hooks live in `claude/settings.json`, Codex hooks in `codex/config.toml`, and
 OpenCode is covered by `opencode/plugins/agent-events.ts` (MOD-0007); `setup.sh
 link` installs the script symlink and flat-links `<repo>/hooks/` and
-`<overlay>/hooks/` into `~/.config/agent-events/hooks/`, plus an optional
+`<overlay>/hooks/` into `~/.config/agent-events/hooks/` (`*.json` excluded),
+links `defaults.json` to the repo default, plus an optional
 `<overlay>/agent-events.json` as `~/.config/agent-events/config.json`. Spec in
 [requirements/features/agent-events.md](requirements/features/agent-events.md),
-requirements REQ-EVT-001…015, contracts IF-0007, IF-0008, IF-0009, decision
-ADR-0011, cases T-0290…T-0311.
+requirements REQ-EVT-001…020, contracts IF-0007, IF-0008, IF-0009, decision
+ADR-0011, cases T-0290…T-0312.

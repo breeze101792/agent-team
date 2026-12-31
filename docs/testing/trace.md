@@ -87,7 +87,7 @@
 | REQ-EVT-005 | T-0297, T-0300 | covered |
 | REQ-EVT-006 | T-0298 | covered |
 | REQ-EVT-007 | T-0299 | covered |
-| REQ-EVT-008 | T-0300, T-0307 | covered |
+| REQ-EVT-008 | T-0300, T-0307, T-0312 | covered |
 | REQ-EVT-009 | T-0301, T-0308 | covered |
 | REQ-EVT-010 | T-0302, T-0298 | covered |
 | REQ-EVT-011 | T-0303 | covered |
@@ -99,6 +99,7 @@
 | REQ-EVT-017 | T-0309 | covered |
 | REQ-EVT-018 | T-0310 | covered |
 | REQ-EVT-019 | T-0311 | covered |
+| REQ-EVT-020 | T-0312 | covered |
 | REQ-OVL-014 | T-0309 | covered |
 
 No requirement is unverified.
@@ -239,6 +240,7 @@ not tested (scope.md; ADR-0011) and is a manual check in `operations/deploy.md`.
 | T-0309 | REQ-EVT-017, REQ-OVL-014 |
 | T-0310 | REQ-EVT-018 |
 | T-0311 | REQ-EVT-019 |
+| T-0312 | REQ-EVT-020, REQ-EVT-008 |
 
 ## Contract → test
 
@@ -276,6 +278,6 @@ not tested (scope.md; ADR-0011) and is a manual check in `operations/deploy.md`.
 | Skill frontmatter rules and SKILL-LIST.md index | T-0286, T-0287 |
 | IF-0007 `agent-events.py` grammar, emit fail-open, prune, scripts, monitor table and `--json` | T-0290–T-0303, T-0307, T-0308 |
 | IF-0008 Claude and Codex hook entry shapes, command string and guard, payload fields | T-0291, T-0292, T-0293, T-0304, T-0306, T-0308 |
-| IF-0009 event record, caps, state derivation, script config | T-0290, T-0294, T-0295, T-0296, T-0300, T-0301, T-0308 |
+| IF-0009 event record, caps, state derivation, script config (defaults + user merge) | T-0290, T-0294, T-0295, T-0296, T-0300, T-0301, T-0308, T-0312 |
 | MOD-0005/0006/0007 install: script symlink, plugin, link rules | T-0305 |
 | Hook and overlay-config install (IF-0005 hooks, IF-0009 `cmd[0]` resolution) | T-0309, T-0310 |
