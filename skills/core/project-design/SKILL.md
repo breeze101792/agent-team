@@ -79,7 +79,7 @@ and a `mockup/` folder with one self-contained full-page HTML demo:
 ```
 docs/ui/
 ├── README.md          index: every screen, its states, its spec file
-├── guidelines.md      the rulebook: token table, rules, a11y, do/don't, change log
+├── guidelines.md      the rulebook: tokens, control choice, states, a11y, do/don't, change log
 ├── guidelines.html    the reference: tokens + every component in every state, CSS inline
 ├── <name>.md          one per screen — layout, elements, tokens, states
 ├── parts/<name>.html  one per spec — an example, may drift
@@ -89,24 +89,45 @@ docs/ui/
 `guidelines.md` and `guidelines.html` are the reference. Both are written
 before any screen spec or mockup and change in the same edit.
 
-`guidelines.md` is the rulebook every screen follows: the token table, the
-component rules, responsive rules, accessibility, an explicit do/don't list,
-and a change log at the top with one line per deliberate change. It holds no
-markup; it points at `guidelines.html` for markup and CSS.
+`guidelines.md` is the rulebook every screen follows. It holds no markup; it
+points at `guidelines.html` for markup and CSS. Its sections, in this order:
+
+1. Change log — one line per deliberate change.
+2. Tokens — colours, type scale, spacing, radii, shadows, motion, and the
+   layout frame (page width, gutter, header and footer height, z-index scale,
+   breakpoints).
+3. Choosing a control — a need-to-control decision table with a "not"
+   column: which control answers which interaction need.
+4. Destructive actions — when a confirmation dialog is required, when an
+   undo is enough, where the danger colour is allowed.
+5. Screen states — default, loading, empty, error, success.
+6. Feedback and text — where a message appears, button labels as verbs,
+   error wording (what failed and what to do), empty-state wording, units
+   and date formats.
+7. Components — every component and every state.
+8. Icons — one source, one size scale, icon-only buttons carry a label.
+9. Accessibility — contrast, focus, labels, reduced motion.
+10. Do / Don't.
+
+Keep each section a table or a few bullets, not prose. A project overrides a
+row of the choosing-a-control table only as a deliberate decision, recorded in
+the change log with its reason; the screen spec states which row it followed.
 
 `guidelines.html` is one standalone HTML page with its CSS inline, opening
 directly in a browser with no server and no external assets. It defines the
 tokens as CSS variables (`:root` plus a dark and a light theme class) and
-shows every component — button, dropdown, text field, checkbox, modal, nav —
-in every state, with the real class names the coder will implement. Its
-markup and CSS are the canonical ones.
+shows every component the guideline names — button, dropdown, text field,
+checkbox, modal, nav, inline field error, toast, banner, empty state,
+spinner/skeleton — in every state, with the real class names the coder will
+implement. Its markup and CSS are the canonical ones.
 
 `docs/ui/README.md` indexes each spec markdown and its `parts/<name>.html`
 beside it.
 
 Each `<name>.md` spec cites the guideline — the `guidelines.md` section and
 the class names from `guidelines.html` — and never copies markup out of an old
-part.
+part. It covers every screen state: default, loading, empty, error, and
+success, not only the populated one.
 
 Each `<name>.md` spec has a per-part mockup at `docs/ui/parts/<name>.html`,
 named after the spec: one self-contained HTML page per component or feature
