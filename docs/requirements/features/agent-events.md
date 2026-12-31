@@ -83,6 +83,14 @@ it is not emitted in V2.
 | `permission.replied`, `form.replied`, `form.cancelled` events | `turn.resume` |
 | tool hook `execute.before`, `event.tool == "question"` | `agent.ask` |
 
+The server loads the plugin once per location, and every instance receives the
+whole server event stream. An instance emits only events whose session
+`location.directory` equals its own `ctx.location.directory`. The session's
+`cwd` and `title` come from `ctx.session.get({sessionID})` (`location.directory`
+and `title`), because `session.execution.*` events carry no directory and the
+title is set after `session.created`; when the lookup fails, the event's own
+location and the last known session values are used.
+
 ### Claude Code
 
 Native hook events configured in `claude/settings.json` (IF-0008 "Hook
@@ -151,7 +159,7 @@ scripts.
 | state file | `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events/<tool>-<session>.jsonl`; `<session>` is the payload session id with every character outside `[A-Za-z0-9._-]` replaced by `_`, first 100 characters kept, or `unknown` when absent/empty |
 | append | one `write` in append mode; no lock; a partial last line is ignored by readers |
 | prune | after a successful append, unlink `*.jsonl` in the state dir older than 7 days (mtime); ignore errors; a failed append prunes nothing |
-| scripts | read `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json` (IF-0009); for the canonical event, run each entry in list order within a total budget (`total_timeout_s`, default 10, range 1–60) |
+| scripts | read `defaults.json` then `config.json` in `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/` (IF-0009), each validated on its own; for the canonical event, run the default entries then the user entries in list order within a total budget (`total_timeout_s` from `config.json` when set, else `defaults.json`, else 10; range 1–60) |
 | script I/O | `argv` from the entry; a bare `cmd[0]` (no `/`) is resolved to `<config dir>/hooks/<cmd[0]>` when that file exists, else left to `PATH`; stdin = the record line; env adds `AGENT_EVENTS_TOOL`, `AGENT_EVENTS_EVENT`, `AGENT_EVENTS_SESSION` (the raw session id); cwd = the state directory (deliberate; the session's `cwd` is in the record) |
 | script limit | a script is killed at its `timeout_s` (default 5, 1–60); once the total budget is spent no further script starts; child stdout and stderr are discarded (`DEVNULL`), exit status ignored; a forked grandchild is not killed |
 | hook timeout context | Claude Code command hooks default to 60 s; the default total budget of 10 s stays under it, so a slow script does not make the tool report a hook timeout |
@@ -217,8 +225,9 @@ NEEDS-ANSWER    opencode  a1b2c3d4  12s    /mnt/projects/tool                   
 | Claude hooks | `setup.sh link`/`render` from source `claude/settings.json` | `~/.claude/settings.json` |
 | Codex hooks | `setup.sh render` from source `codex/config.toml` | `~/.codex/config.toml` |
 | OpenCode plugin | `setup.sh link` from `opencode/plugins/agent-events.ts` | `~/.config/opencode/plugins/agent-events.ts` |
-| shipped hook scripts | `setup.sh link` from `<repo>/hooks/<name>` | `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/hooks/<name>` |
-| overlay hook scripts | `setup.sh link` from `<overlay>/hooks/<name>` | `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/hooks/<name>` |
+| shipped hook scripts | `setup.sh link` from `<repo>/hooks/<name>`, `*.json` excluded | `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/hooks/<name>` |
+| overlay hook scripts | `setup.sh link` from `<overlay>/hooks/<name>`, `*.json` excluded | `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/hooks/<name>` |
+| default event config | `setup.sh link` from `<repo>/hooks/agent-events.json` | `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/defaults.json` (symlink) |
 | overlay event config | `setup.sh link` from `<overlay>/agent-events.json` | `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json` (symlink) |
 | user script config | the user | `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json` |
 
@@ -226,19 +235,27 @@ Hook scripts follow the overlay rules of IF-0005:
 
 - `<repo>/hooks/<name>` and `<overlay>/hooks/<name>` are flat symlinks into
   `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/hooks/<name>` on every link, never group-filtered;
+  an entry whose name ends in `.json` is a config, not a hook: it is not linked
+  into `hooks/` and takes no part in the collision scan;
   `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/` and its `hooks/` directory are created when
   missing; a missing `<repo>/hooks/` or `<overlay>/hooks/` is a no-op.
 - A repo hook and an overlay hook with the same name: the scan runs before
   anything is linked and exits 1 with `Custom hook name collision: <name>`,
   writing nothing (same rule as custom skills).
+- `<repo>/hooks/agent-events.json` is linked to `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/defaults.json`
+  on every link. It is the shipped default config; a foreign file or symlink at
+  that destination follows IF-0001a.
 - `<overlay>/agent-events.json` is linked to `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json`
   when it exists; when absent, a symlink there pointing under `<overlay>` is
   removed and a real file or foreign symlink is left untouched (the AGENTS.md
   pattern).
 - Destination rules otherwise follow IF-0001a.
 
-Setup never creates a config file: no script runs without an entry. `--dry-run`
-reports every hook, config, and script symlink and writes nothing.
+Setup never creates a config file: `defaults.json` is a symlink to the repo
+file and `config.json` exists only when the user or the overlay provides it.
+The shipped default makes `notify.sh` run on a fresh install with no
+`config.json`. `--dry-run` reports every hook, config, and script symlink and
+writes nothing.
 
 Group filter note: like `agent-identity`, the OpenCode plugin belongs to no
 skill group, so a `--group` link that filters plugins drops it (existing
@@ -258,13 +275,21 @@ through the first available backend:
 | 3 | terminal title via OSC 0 on `/dev/tty` | always the fallback |
 
 `AGENT_NOTIFY_BACKEND` (`osascript` \| `notify-send` \| `tty` \| `none`) forces
-one backend. The message is `<label> — <tool>` (for example `Needs answer —
-claude`) and the body is the first question, else the session title or cwd;
-`permission.ask` prefixes the tool name. The script never writes stdout or
-stderr and always exits 0.
+one backend. The notification has three lines:
 
-It is linked to `~/.config/agent-events/hooks/notify.sh` by `setup.sh link`.
-It runs only when registered in the config:
+| Line | Content |
+| --- | --- |
+| title | `<Tool> — <label>`, for example `OpenCode — Needs answer`; the tool names are `OpenCode`, `Claude Code`, and `Codex` (another tool id is shown as is); the label is `Stopped`, `Failed`, `Interrupted`, `Needs answer`, or `Needs approval` |
+| subtitle | the project folder: the basename of `cwd`'s `git rev-parse --show-toplevel` when `cwd` is in a git repository, else the basename of `cwd`, else empty; when the record has a `title` and the body is not that title, the subtitle is `<project> · <title>` |
+| body | `agent.ask`: the first question, else the header; `agent.stop`: the session title, else `cwd`, else the event name; `permission.ask`: `<tool>: <cwd>` with the tool name from `data.tool` when present, else `cwd`; an empty result falls back to the session title, then `cwd`, then the event name |
+
+The Linux `notify-send` summary is `<title> — <subtitle>` (or `<title>` alone
+with no subtitle), and the terminal-title fallback uses the same string. The
+macOS backend passes the three lines as title, subtitle, and body. The script
+never writes stdout or stderr and always exits 0.
+
+It is linked to `~/.config/agent-events/hooks/notify.sh` by `setup.sh link`,
+and registered by the shipped default config `<repo>/hooks/agent-events.json`:
 
 ```json
 {
@@ -276,8 +301,11 @@ It runs only when registered in the config:
 }
 ```
 
-Put that file at `<overlay>/agent-events.json` (linked by setup) or write
-`~/.config/agent-events/config.json`.
+That file is installed as `~/.config/agent-events/defaults.json`. A user or
+overlay `agent-events.json` installed as `config.json` is merged after it: for
+each event the default entries run first and the user entries follow; the user
+config can add entries but cannot remove a default entry. Write `config.json`
+directly, or put `agent-events.json` at the overlay root (linked by setup).
 
 ## Risks
 

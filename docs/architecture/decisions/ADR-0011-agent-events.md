@@ -39,9 +39,10 @@ Facts established 2026-12-31 (researcher):
   `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events/<tool>-<session>.jsonl`,
   one record per event, `O_APPEND`. The latest record is the session state.
   `monitor` reads the files; it is one-shot and prints a table or JSON.
-- **Scripts are config, not code.** `~/.config/agent-events/config.json` maps
-  canonical event names to ordered argv entries with a timeout. `emit` runs
-  them synchronously, kills on timeout, ignores exit status.
+- **Scripts are config, not code.** `~/.config/agent-events/defaults.json`
+  (repo default) and `config.json` (user) map canonical event names to ordered
+  argv entries with a timeout; the two are merged per event, defaults first.
+  `emit` runs them synchronously, kills on timeout, ignores exit status.
 - **Observe-only and fail-open.** `emit` exits 0 and prints nothing on every
   error, and the installed hook command wraps it with `>/dev/null 2>&1 || true`
   so even a missing script or a failed interpreter exits 0; it never blocks,

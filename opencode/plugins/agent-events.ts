@@ -29,6 +29,11 @@ type Payload = {
   data?: Record<string, unknown>
 }
 
+type SessionMeta = {
+  directory: string
+  title?: string
+}
+
 function emit(event: string, payload: Payload) {
   try {
     const child = spawn("python3", [SCRIPT, "emit", "--tool", TOOL, "--event", event], {
@@ -50,29 +55,73 @@ function sessionOf(event: any): string {
 }
 
 function directoryOf(event: any): string | undefined {
-  const value = event?.location?.directory ?? event?.data?.location?.directory ?? event?.data?.directory
-  return typeof value === "string" ? value : undefined
+  const value =
+    event?.context?.directory ??
+    event?.cwd ??
+    event?.location?.directory ??
+    event?.data?.location?.directory ??
+    event?.data?.directory
+  return typeof value === "string" && value ? value : undefined
 }
 
-function handle(event: any) {
+// One server loads the plugin once per location, and every instance sees every
+// session event. The session's own location decides which instance emits.
+// Session info also supplies the cwd and title that execution events lack.
+async function resolveSession(
+  ctx: any,
+  sessionID: string,
+  event: any,
+  known: Map<string, SessionMeta>,
+): Promise<SessionMeta | null> {
+  const cached = known.get(sessionID)
+  try {
+    const info = await ctx.session.get({ sessionID })
+    const directory =
+      typeof info?.location?.directory === "string" && info.location.directory
+        ? info.location.directory
+        : cached?.directory
+    if (!directory) return null
+    const title =
+      typeof info?.title === "string" && info.title ? info.title : cached?.title
+    const meta: SessionMeta = title ? { directory, title } : { directory }
+    known.set(sessionID, meta)
+    return meta
+  } catch {
+    if (cached) return cached
+    const directory = directoryOf(event)
+    return directory ? { directory } : null
+  }
+}
+
+function basePayload(sessionID: string, meta: SessionMeta): Payload {
+  const payload: Payload = { session_id: sessionID, cwd: meta.directory }
+  if (meta.title) payload.title = meta.title
+  return payload
+}
+
+async function handle(
+  ctx: any,
+  event: any,
+  ownDirectory: string,
+  known: Map<string, SessionMeta>,
+) {
   const type = event?.type
   const sessionID = sessionOf(event)
   if (!sessionID) return
 
-  const base: Payload = { session_id: sessionID }
-  const cwd = directoryOf(event)
-  if (cwd) base.cwd = cwd
+  const meta = await resolveSession(ctx, sessionID, event, known)
+  if (!meta || meta.directory !== ownDirectory) return
+  const base = basePayload(sessionID, meta)
 
   switch (type) {
     case "session.created": {
-      const session = event?.data?.session ?? event?.data ?? event
       const payload: Payload = { ...base }
-      if (typeof session?.title === "string") payload.title = session.title
-      if (typeof session?.parentID === "string") payload.parent_id = session.parentID
+      if (typeof event?.data?.parentID === "string") payload.parent_id = event.data.parentID
       emit("session.start", payload)
       return
     }
     case "session.deleted":
+      known.delete(sessionID)
       emit("session.end", base)
       return
     case "session.execution.started":
@@ -106,15 +155,18 @@ function toolOf(event: any): string | null {
 export default Plugin.define({
   id: "agent-events",
   async setup(ctx) {
-    await ctx.tool.hook("execute.before", (event: any) => {
+    const ownDirectory = ctx.location.directory
+    const known = new Map<string, SessionMeta>()
+
+    await ctx.tool.hook("execute.before", async (event: any) => {
       try {
         if (event?.tool !== QUESTION_TOOL) return
-        const payload: Payload = {
-          session_id: event?.sessionID ?? event?.context?.sessionID ?? "",
-          data: { questions: event?.input?.questions ?? [] },
-        }
-        const cwd = event?.context?.directory ?? event?.cwd
-        if (typeof cwd === "string") payload.cwd = cwd
+        const sessionID = event?.sessionID ?? event?.context?.sessionID ?? ""
+        if (!sessionID) return
+        const meta = await resolveSession(ctx, sessionID, event, known)
+        if (!meta || meta.directory !== ownDirectory) return
+        const payload = basePayload(sessionID, meta)
+        payload.data = { questions: event?.input?.questions ?? [] }
         emit("agent.ask", payload)
       } catch {
         // Observe-only.
@@ -129,7 +181,7 @@ export default Plugin.define({
           signal: controller.signal,
         })) {
           try {
-            handle(event)
+            await handle(ctx, event, ownDirectory, known)
           } catch {
             // Observe-only.
           }

@@ -43,7 +43,7 @@ custom_llm/
 │   └── <name>.jsonc          optional: machine-local host profile, same schema as hosts/<name>.jsonc
 ├── hooks/
 │   └── <name>                optional: hook script linked to ~/.config/agent-events/hooks/<name>
-└── agent-events.json         optional: event → script config linked to ~/.config/agent-events/config.json
+└── agent-events.json         optional: event → script config linked to ~/.config/agent-events/config.json, merged after the repo default defaults.json
 ```
 
 - `AGENTS.md` is plain markdown. It is appended after the tool's own rules.

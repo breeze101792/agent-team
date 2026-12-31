@@ -1,0 +1,7 @@
+{
+  "scripts": {
+    "agent.stop": [{"cmd": ["notify.sh"]}],
+    "agent.ask": [{"cmd": ["notify.sh"]}],
+    "permission.ask": [{"cmd": ["notify.sh"]}]
+  }
+}

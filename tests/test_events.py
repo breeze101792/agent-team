@@ -1,4 +1,4 @@
-"""Cases S — agent events, monitor, and hook scripts (T-0290…T-0310)."""
+"""Cases S — agent events, monitor, and hook scripts (T-0290…T-0312)."""
 
 from __future__ import annotations
 
@@ -20,9 +20,12 @@ STATE_DIR = f"{STATE_HOME}/agent-events"
 CONFIG_HOME = "home/xdg-config"
 CONFIG_DIR = f"{CONFIG_HOME}/agent-events"
 CONFIG_FILE = f"{CONFIG_DIR}/config.json"
+DEFAULTS_FILE = f"{CONFIG_DIR}/defaults.json"
 HOME_STATE_DIR = "home/.local/state/agent-events"
 HOME_CONFIG_DIR = "home/.config/agent-events"
 HOME_CONFIG_FILE = f"{HOME_CONFIG_DIR}/config.json"
+HOME_DEFAULTS_FILE = f"{HOME_CONFIG_DIR}/defaults.json"
+REPO_EVENTS_CONFIG = "repo/hooks/agent-events.json"
 EVENTS_LINK = f"{HOME_CONFIG_DIR}/agent-events.py"
 HOOKS_DIR = f"{HOME_CONFIG_DIR}/hooks"
 PLUGIN_LINK = "home/.config/opencode/plugins/agent-events.ts"
@@ -57,6 +60,7 @@ NEEDS_AGE = 2000
 SLEEP_SECONDS = 5
 SCRIPT_TIMEOUT_S = 1
 TOTAL_TIMEOUT_S = 1
+DEFAULTS_TOTAL_TIMEOUT_S = 10
 KILL_SLACK_S = 3.0
 KILL_FLOOR_S = 0.5
 
@@ -140,6 +144,7 @@ OPENCODE_SIGNALS = (
 )
 QUESTION_TOOL = "question"
 PLUGIN_SPAWN_OPTIONS = ("detached: true", "unref()", "stdio")
+PLUGIN_SOURCE_TOKENS = ("ctx.location.directory", "ctx.session.get")
 
 # -- script fixtures ------------------------------------------------------
 
@@ -1399,8 +1404,8 @@ class EventsCases(harness.SandboxTestCase):
             snapshot[EVENTS_LINK].kind, "link", result.describe()
         )
         self.assertEqual(
-            sandbox.readlink(EVENTS_LINK),
-            str(sandbox.path(SCRIPT_SOURCE)),
+            os.path.realpath(sandbox.readlink(EVENTS_LINK)),
+            os.path.realpath(str(sandbox.path(SCRIPT_SOURCE))),
             result.describe(),
         )
         self.assertEqual(
@@ -1408,8 +1413,8 @@ class EventsCases(harness.SandboxTestCase):
         )
         self.assertEqual(snapshot[PLUGIN_LINK].kind, "link", result.describe())
         self.assertEqual(
-            sandbox.readlink(PLUGIN_LINK),
-            str(sandbox.path(PLUGIN_SOURCE)),
+            os.path.realpath(sandbox.readlink(PLUGIN_LINK)),
+            os.path.realpath(str(sandbox.path(PLUGIN_SOURCE))),
             result.describe(),
         )
         source = sandbox.read_text(PLUGIN_LINK)
@@ -1417,9 +1422,16 @@ class EventsCases(harness.SandboxTestCase):
             self.assertIn(signal, source, f"{signal}\n{result.describe()}")
         self.assertIn(f'"{QUESTION_TOOL}"', source, result.describe())
         self.assertIn("session_id", source, result.describe())
+        for token in PLUGIN_SOURCE_TOKENS:
+            self.assertIn(token, source, f"{token}\n{result.describe()}")
         for option in PLUGIN_SPAWN_OPTIONS:
             self.assertIn(option, source, f"{option}\n{result.describe()}")
         self.assertMissing(sandbox, HOME_CONFIG_FILE, result)
+        self.assertOnStdout(
+            "OpenCode plugins load at service start;"
+            " run 'opencode service restart' after changing plugin code.",
+            result,
+        )
 
         with self.subTest(phase="dry-run into a fresh home"):
             fresh = self.sandbox()
@@ -1429,6 +1441,7 @@ class EventsCases(harness.SandboxTestCase):
             self.assertOnStdout(
                 f"Would link (agent-events): {fresh.path(EVENTS_LINK)}", dry
             )
+            self.assertNotIn("opencode service restart", dry.stdout, dry.describe())
             fresh.assert_unchanged(before)
 
         with self.subTest(phase="foreign regular file at the script path"):
@@ -1446,8 +1459,8 @@ class EventsCases(harness.SandboxTestCase):
                 sandbox.snapshot()[EVENTS_LINK].kind, "link", relink.describe()
             )
             self.assertEqual(
-                sandbox.readlink(EVENTS_LINK),
-                str(sandbox.path(SCRIPT_SOURCE)),
+                os.path.realpath(sandbox.readlink(EVENTS_LINK)),
+                os.path.realpath(str(sandbox.path(SCRIPT_SOURCE))),
                 relink.describe(),
             )
 
@@ -1647,24 +1660,33 @@ class EventsCases(harness.SandboxTestCase):
             overlay_hook = f"{HOOKS_DIR}/log.sh"
             self.assertEqual(snapshot[repo_hook].kind, "link", result.describe())
             self.assertEqual(
-                sandbox.readlink(repo_hook),
-                str(sandbox.path("repo/hooks/notify.sh")),
+                os.path.realpath(sandbox.readlink(repo_hook)),
+                os.path.realpath(str(sandbox.path("repo/hooks/notify.sh"))),
                 result.describe(),
             )
             self.assertEqual(snapshot[overlay_hook].kind, "link", result.describe())
             self.assertEqual(
-                sandbox.readlink(overlay_hook),
-                str(sandbox.path(OVERLAY_HOOK)),
+                os.path.realpath(sandbox.readlink(overlay_hook)),
+                os.path.realpath(str(sandbox.path(OVERLAY_HOOK))),
                 result.describe(),
             )
             self.assertEqual(
                 snapshot[HOME_CONFIG_FILE].kind, "link", result.describe()
             )
             self.assertEqual(
-                sandbox.readlink(HOME_CONFIG_FILE),
-                str(sandbox.path(OVERLAY_CONFIG)),
+                os.path.realpath(sandbox.readlink(HOME_CONFIG_FILE)),
+                os.path.realpath(str(sandbox.path(OVERLAY_CONFIG))),
                 result.describe(),
             )
+            self.assertEqual(
+                snapshot[HOME_DEFAULTS_FILE].kind, "link", result.describe()
+            )
+            self.assertEqual(
+                os.path.realpath(sandbox.readlink(HOME_DEFAULTS_FILE)),
+                os.path.realpath(str(sandbox.path(REPO_EVENTS_CONFIG))),
+                result.describe(),
+            )
+            self.assertMissing(sandbox, f"{HOOKS_DIR}/agent-events.json", result)
 
         with self.subTest(state="B"):
             sandbox = self.sandbox()
@@ -1687,6 +1709,11 @@ class EventsCases(harness.SandboxTestCase):
             result = sandbox.run(["setup", "link", "opencode,claude,codex"])
             self.assertExit(result, 0)
             self.assertMissing(sandbox, HOME_CONFIG_FILE, result)
+            self.assertEqual(
+                sandbox.snapshot()[HOME_DEFAULTS_FILE].kind,
+                "link",
+                result.describe(),
+            )
 
         with self.subTest(state="D"):
             sandbox = self.sandbox()
@@ -1701,6 +1728,20 @@ class EventsCases(harness.SandboxTestCase):
             self.assertEqual(
                 sandbox.snapshot()[HOME_CONFIG_FILE].kind,
                 "file",
+                result.describe(),
+            )
+
+        with self.subTest(state="E"):
+            sandbox = self.sandbox()
+            sandbox.write_text(OVERLAY_HOOK, STUB_BODY)
+            sandbox.chmod(OVERLAY_HOOK, EXECUTABLE)
+            sandbox.write_text(f"{CUSTOM_DIR}/hooks/agent-events.json", "{}\n")
+            result = sandbox.run(["setup", "link", "opencode,claude,codex"])
+            self.assertExit(result, 0)
+            self.assertMissing(sandbox, f"{HOOKS_DIR}/agent-events.json", result)
+            self.assertEqual(
+                sandbox.snapshot()[HOME_DEFAULTS_FILE].kind,
+                "link",
                 result.describe(),
             )
 
@@ -1720,6 +1761,7 @@ class EventsCases(harness.SandboxTestCase):
                 f"Would link (agent-events): {sandbox.path(EVENTS_LINK)}",
                 f"Would link (agent-events): {sandbox.path(HOOKS_DIR)}/notify.sh",
                 f"Would link (agent-events): {sandbox.path(HOOKS_DIR)}/log.sh",
+                f"Would link (agent-events): {sandbox.path(HOME_DEFAULTS_FILE)}",
                 f"Would link (agent-events): {sandbox.path(HOME_CONFIG_FILE)}",
             ):
                 self.assertOnStdout(line, result)
@@ -1798,7 +1840,7 @@ class EventsCases(harness.SandboxTestCase):
     # -- shipped notify hook ---------------------------------------------
 
     def test_t0311_notify_hook_backends(self) -> None:
-        """T-0311: notify.sh uses notify-send, honours the override, never fails."""
+        """T-0311: notify.sh composes tool, project, and title; honours the override."""
         sandbox = self.sandbox()
         log = str(sandbox.path("tmp/notify.txt"))
         sandbox.write_text(
@@ -1806,21 +1848,75 @@ class EventsCases(harness.SandboxTestCase):
             f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shlex.quote(log)}\n",
         )
         sandbox.chmod("bin/notify-send", EXECUTABLE)
+        sandbox.write_text(
+            "bin/git",
+            "#!/bin/sh\nprintf '%s\\n' /srv/repo/claude-worker\n",
+        )
+        sandbox.chmod("bin/git", EXECUTABLE)
         redirect = shlex.quote(str(sandbox.path(STDIN_FILE)))
+
+        def notify(record: object) -> harness.RunResult:
+            text = record if isinstance(record, str) else json.dumps(record)
+            sandbox.write_text(STDIN_FILE, text)
+            return sandbox.run(["bash", "-c", f"bash hooks/notify.sh < {redirect}"])
+
+        def logged() -> list[str]:
+            return sandbox.read_text("tmp/notify.txt").splitlines()
+
+        # ask: tool — label, project from the git root, chat title, question body.
         ask = {
             "event": "agent.ask",
             "tool": "claude",
-            "cwd": "/work/p",
+            "cwd": "/work/p/sub",
+            "title": "Add notification context",
             "data": {"questions": [{"header": "Scope", "question": "Which tools?"}]},
         }
-        sandbox.write_text(STDIN_FILE, json.dumps(ask))
-        result = sandbox.run(["bash", "-c", f"bash hooks/notify.sh < {redirect}"])
+        result = notify(ask)
         self.assertExit(result, 0)
         self.assertSilent(result)
-        logged = sandbox.read_text("tmp/notify.txt")
-        self.assertIn("Needs answer", logged, result.describe())
-        self.assertIn("Which tools?", logged, result.describe())
+        self.assertEqual(
+            logged()[-1],
+            "--app-name agent-events -- Claude Code — Needs answer"
+            " — claude-worker · Add notification context Which tools?",
+            result.describe(),
+        )
 
+        # stop: project from the cwd basename without git, chat title as body.
+        sandbox.remove("bin/git")
+        stop = {
+            "event": "agent.stop",
+            "tool": "opencode",
+            "cwd": "/work/p",
+            "title": "Add notification context",
+            "data": {"outcome": "ok"},
+        }
+        result = notify(stop)
+        self.assertExit(result, 0)
+        self.assertSilent(result)
+        self.assertEqual(
+            logged()[-1],
+            "--app-name agent-events -- OpenCode — Stopped — p Add notification context",
+            result.describe(),
+        )
+
+        # permission: approval label, tool name and cwd in the body.
+        permission = {
+            "event": "permission.ask",
+            "tool": "codex",
+            "cwd": "/work/p",
+            "data": {"tool": "Bash"},
+        }
+        result = notify(permission)
+        self.assertExit(result, 0)
+        self.assertSilent(result)
+        self.assertEqual(
+            logged()[-1],
+            "--app-name agent-events -- Codex — Needs approval — p Bash: /work/p",
+            result.describe(),
+        )
+
+        # The override and a malformed record leave the log unchanged.
+        before = logged()
         sandbox.write_text(STDIN_FILE, json.dumps(ask))
         quiet = sandbox.run(
             ["bash", "-c", f"bash hooks/notify.sh < {redirect}"],
@@ -1828,13 +1924,116 @@ class EventsCases(harness.SandboxTestCase):
         )
         self.assertExit(quiet, 0)
         self.assertSilent(quiet)
-        self.assertEqual(
-            sandbox.read_text("tmp/notify.txt"), logged, quiet.describe()
-        )
+        self.assertEqual(logged(), before, quiet.describe())
 
-        sandbox.write_text(STDIN_FILE, "not json")
-        bad = sandbox.run(["bash", "-c", f"bash hooks/notify.sh < {redirect}"])
+        bad = notify("not json")
         self.assertExit(bad, 0)
         self.assertSilent(bad)
-        self.assertEqual(sandbox.read_text("tmp/notify.txt"), logged, bad.describe())
+        self.assertEqual(logged(), before, bad.describe())
+
+    # -- default and user config merge ------------------------------------
+
+    def test_t0312_default_config_merge(self) -> None:
+        """T-0312: defaults.json and config.json merge per event, defaults first."""
+        sandbox = self.sandbox()
+        payload = {"session_id": "s1", "cwd": "/work/p"}
+        shipped = sandbox.read_text(REPO_EVENTS_CONFIG)
+        sandbox.write_text(DEFAULTS_FILE, shipped)
+
+        def install_stubs(phase: str) -> str:
+            log_name = f"merge-{phase}.txt"
+            sandbox.write_text(f"{SCRATCH}/{log_name}", "")
+            log = log_path(sandbox, log_name)
+            for filename, name in (("notify.sh", "notify"), ("log.sh", "log")):
+                relpath = f"{CONFIG_DIR}/hooks/{filename}"
+                sandbox.write_text(
+                    relpath, LOGGER_BODY.format(name=name, log=log, status=0)
+                )
+                sandbox.chmod(relpath, EXECUTABLE)
+            return log_name
+
+        # A: the shipped default alone runs notify.sh; no config.json needed.
+        with self.subTest(state="A"):
+            self.assertEqual(
+                json.loads(shipped).get("scripts"),
+                {
+                    "agent.stop": [{"cmd": ["notify.sh"]}],
+                    "agent.ask": [{"cmd": ["notify.sh"]}],
+                    "permission.ask": [{"cmd": ["notify.sh"]}],
+                },
+                shipped,
+            )
+            log_name = install_stubs("a")
+            run = emit(sandbox, "claude", "Stop", payload)
+            self.assertExit(run, 0)
+            self.assertSilent(run)
+            self.assertEqual(runs(log_lines(sandbox, log_name)), ["notify"])
+
+        # B: a user entry for the same event runs after the default entry.
+        with self.subTest(state="B"):
+            log_name = install_stubs("b")
+            write_config(sandbox, {"scripts": {"agent.stop": [{"cmd": ["log.sh"]}]}})
+            run = emit(sandbox, "claude", "Stop", payload)
+            self.assertExit(run, 0)
+            self.assertSilent(run)
+            self.assertEqual(
+                runs(log_lines(sandbox, log_name)), ["notify", "log"], run.describe()
+            )
+
+        # C: a malformed config.json is ignored whole; the default still runs.
+        with self.subTest(state="C"):
+            log_name = install_stubs("c")
+            sandbox.write_text(CONFIG_FILE, "not json")
+            run = emit(sandbox, "claude", "Stop", payload)
+            self.assertExit(run, 0)
+            self.assertSilent(run)
+            self.assertEqual(runs(log_lines(sandbox, log_name)), ["notify"])
+
+        # D: a malformed defaults.json is ignored whole; the user config still runs.
+        with self.subTest(state="D"):
+            log_name = install_stubs("d")
+            sandbox.write_text(DEFAULTS_FILE, "not json")
+            write_config(sandbox, {"scripts": {"agent.stop": [{"cmd": ["log.sh"]}]}})
+            run = emit(sandbox, "claude", "Stop", payload)
+            self.assertExit(run, 0)
+            self.assertSilent(run)
+            self.assertEqual(runs(log_lines(sandbox, log_name)), ["log"])
+
+        # E: the user total budget wins over the default budget.
+        with self.subTest(state="E"):
+            log_name = install_stubs("e")
+            defaults_doc = json.loads(shipped)
+            defaults_doc["total_timeout_s"] = DEFAULTS_TOTAL_TIMEOUT_S
+            sandbox.write_text(DEFAULTS_FILE, json.dumps(defaults_doc))
+            slow = ["python3", "-c", f"import time; time.sleep({SLEEP_SECONDS})"]
+            write_config(
+                sandbox,
+                {
+                    "total_timeout_s": TOTAL_TIMEOUT_S,
+                    "scripts": {
+                        "agent.stop": [
+                            {"cmd": slow, "timeout_s": SLEEP_SECONDS},
+                            {"cmd": ["log.sh"]},
+                        ]
+                    },
+                },
+            )
+            started = time.monotonic()
+            run = emit(sandbox, "claude", "Stop", payload)
+            elapsed = time.monotonic() - started
+            self.assertExit(run, 0)
+            self.assertSilent(run)
+            self.assertLess(elapsed, KILL_SLACK_S, run.describe())
+            self.assertGreaterEqual(elapsed, KILL_FLOOR_S, run.describe())
+            self.assertEqual(runs(log_lines(sandbox, log_name)), ["notify"])
+
+        # F: an event only in config.json runs without a default entry.
+        with self.subTest(state="F"):
+            log_name = install_stubs("f")
+            sandbox.write_text(DEFAULTS_FILE, shipped)
+            write_config(sandbox, {"scripts": {"turn.start": [{"cmd": ["log.sh"]}]}})
+            run = emit(sandbox, "claude", "UserPromptSubmit", payload)
+            self.assertExit(run, 0)
+            self.assertSilent(run)
+            self.assertEqual(runs(log_lines(sandbox, log_name)), ["log"])
 

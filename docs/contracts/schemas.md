@@ -55,12 +55,15 @@ State stored as the last event of a session file:
 `NEEDS-APPROVAL` and `NEEDS-ANSWER` never become `STALE`; a later
 `turn.resume`, `turn.start`, `agent.stop`, or `session.end` replaces them.
 
-## Script config — `config.json`
+## Script config — `defaults.json` and `config.json`
 
-Path: `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json` — user-owned,
-or a symlink to `<overlay>/agent-events.json` made by `setup.sh link`; setup
-never creates one. `<config dir>` is the directory holding it
-(`${XDG_CONFIG_HOME:-$HOME/.config}/agent-events`).
+Two files in `<config dir>` (`${XDG_CONFIG_HOME:-$HOME/.config}/agent-events`)
+share this schema and are merged at read time:
+
+| File | Owner | Source |
+| --- | --- | --- |
+| `defaults.json` | repo | symlink to `<repo>/hooks/agent-events.json` made by `setup.sh link` |
+| `config.json` | user | a real file, or a symlink to `<overlay>/agent-events.json` made by `setup.sh link`; setup never creates it |
 
 ```json
 {
@@ -74,13 +77,15 @@ never creates one. `<config dir>` is the directory holding it
 
 | Rule | Value |
 | --- | --- |
-| top level | object; `scripts` (object) and `total_timeout_s` (integer 1–60, default 10); unknown top-level keys ignored |
+| top level | object; `scripts` (object) and `total_timeout_s` (integer 1–60); unknown top-level keys ignored |
 | key | a canonical event name (above); any other key is ignored |
 | value | array of entries; empty array allowed |
 | entry `cmd` | non-empty array of strings (argv, not shell); required; a bare `cmd[0]` (no `/`) resolves to `<config dir>/hooks/<cmd[0]>` when that file exists, else `PATH` |
 | entry `timeout_s` | optional integer 1–60, default 5; a value failing any rule drops that script entry only |
-| malformed file or `total_timeout_s` | no script runs; emit still exits 0 |
-| ordering | entries run in array order from one emit call until the total budget is spent; a killed or failed entry does not stop later ones while budget remains |
+| malformed file or `total_timeout_s` | that file is ignored whole and contributes no entries and no budget; the other file still applies; emit still exits 0 |
+| merge, scripts | per event: the entries of `defaults.json` in order, then the entries of `config.json` in order; a missing file contributes none; the user config can add entries but cannot remove a default entry |
+| merge, `total_timeout_s` | the value from `config.json` when that file is valid and sets it; else the value from `defaults.json` when that file is valid and sets it; else 10 |
+| ordering | entries run in the merged array order from one emit call until the total budget is spent; a killed or failed entry does not stop later ones while budget remains |
 | stdin | the record line, UTF-8, newline-terminated |
 | env | `AGENT_EVENTS_TOOL`, `AGENT_EVENTS_EVENT`, `AGENT_EVENTS_SESSION` (the raw `session_id`) added |
 | cwd | the state directory (deliberate: relative paths in `cmd` resolve there; the session's `cwd` is in the record) |
