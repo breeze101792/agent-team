@@ -133,7 +133,7 @@ SKILL_MEMBER_GLOBS=(
 
 usage() {
   cat <<EOF
-claude-worker setup — initialize ollama models and tool settings
+agent-team setup — initialize ollama models and tool settings
 
 Usage: $(basename "$0") [options] <command>
 

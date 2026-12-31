@@ -8,7 +8,7 @@
 
 | File | Purpose |
 |------|---------|
-| `instructions/backup.md` | Backup claude-worker folder — git stage and commit |
+| `instructions/backup.md` | Backup agent-team folder — git stage and commit |
 | `instructions/code-review.md` | Review code — logic, memory safety, security, etc. |
 | `instructions/coding.md` | Build a new project from scratch with Claude — from idea to working codebase |
 | `instructions/create-instruction.md` | Create or add new instruction/SOP documents |

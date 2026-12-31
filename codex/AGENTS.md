@@ -70,7 +70,7 @@ non-obvious steps or gotchas; it is not tied to this project; and no installed
 skill or tool built-in covers it. If all four pass, offer one line — "Worth a
 skill: `<name>` — `<when to use it>`. Create it?" — and only on the user's yes
 follow your built-in `skill-creator` for the skill itself, writing the source
-at `skills/<group>/<name>/SKILL.md` in the claude-worker repo, adding its
+at `skills/<group>/<name>/SKILL.md` in the agent-team repo, adding its
 `SKILL-LIST.md` row, and running `bash setup.sh link --host <host>`. If a gate
 fails, say nothing. Never name a skill after one a tool ships.
 

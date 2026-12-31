@@ -1492,10 +1492,10 @@ ui_build_review() {
 ui_build_frame() {
   if [[ "$UI_SCREEN" == "review" ]]; then
     ui_build_review
-    UI_TITLE="claude-worker $G_DOT review"
+    UI_TITLE="agent-team $G_DOT review"
   else
     ui_build_choice
-    UI_TITLE="claude-worker $G_DOT setup"
+    UI_TITLE="agent-team $G_DOT setup"
   fi
 }
 

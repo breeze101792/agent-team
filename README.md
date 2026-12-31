@@ -1,4 +1,4 @@
-# claude-worker
+# agent-team
 
 > One source of truth for the agent setup shared by opencode, Claude Code, and
 > Codex. Agent definitions, commands, skills, and rules live here and are

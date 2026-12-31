@@ -74,7 +74,7 @@ after the bottom border.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════╗
-║  claude-worker · setup                                                       ║
+║  agent-team · setup                                                       ║
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║ ▸ Command   ‹ setup ›   ·   setup render pull full check                     ║
 ║   Host      ‹ none ›                                                         ║
@@ -158,7 +158,7 @@ Screen 2, wrapped as usual.
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════╗
-║  claude-worker · review                                                      ║
+║  agent-team · review                                                      ║
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║   $ bash /repo/setup.sh link                                                 ║
 ║    opencode,claude,codex --host homelab --group core                         ║

@@ -103,5 +103,5 @@ trust_level = "trusted"
 [projects."/mnt/projects/brain"]
 trust_level = "trusted"
 
-[projects."/mnt/projects/tools/claude-worker"]
+[projects."/mnt/projects/tools/agent-team"]
 trust_level = "trusted"

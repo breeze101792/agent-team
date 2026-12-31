@@ -210,7 +210,7 @@ trust_level = "trusted"
 [projects."/mnt/projects/brain"]
 trust_level = "trusted"
 
-[projects."/mnt/projects/tools/claude-worker"]
+[projects."/mnt/projects/tools/agent-team"]
 trust_level = "trusted"
 """
 
@@ -320,7 +320,7 @@ trust_level = "trusted"
 [projects."/mnt/projects/brain"]
 trust_level = "trusted"
 
-[projects."/mnt/projects/tools/claude-worker"]
+[projects."/mnt/projects/tools/agent-team"]
 trust_level = "trusted"
 """
 
@@ -1110,7 +1110,7 @@ class RenderCases(harness.SandboxTestCase):
             result.describe(),
         )
         general = tomllib.loads(sandbox.read_text(CODEX_SOURCE))
-        for key in ("/mnt/projects/brain", "/mnt/projects/tools/claude-worker"):
+        for key in ("/mnt/projects/brain", "/mnt/projects/tools/agent-team"):
             self.assertEqual(
                 codex["projects"][key],
                 general["projects"][key],
@@ -1118,7 +1118,7 @@ class RenderCases(harness.SandboxTestCase):
             )
         text = sandbox.read_text(CODEX_TARGET)
         self.assertEqual(text.count('[projects."/home/shaowu"]'), 1)
-        for key in ("/mnt/projects/brain", "/mnt/projects/tools/claude-worker"):
+        for key in ("/mnt/projects/brain", "/mnt/projects/tools/agent-team"):
             self.assertIn(
                 f'[projects."{key}"]\ntrust_level = "trusted"',
                 text,

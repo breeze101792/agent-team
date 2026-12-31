@@ -1,4 +1,4 @@
-# claude-worker — test architecture design
+# agent-team — test architecture design
 
 Entry point for the design of the end-to-end test suite for `setup.sh`,
 `scripts/render-configs.py`, and `scripts/sync-agents.py`.
