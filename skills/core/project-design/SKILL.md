@@ -36,8 +36,10 @@ docs/
 │   └── features/          one file per feature
 ├── architecture/      HOW it is built
 │   ├── overview.md        components, responsibilities, boundaries, dependency
-│   │                      direction, data flow, diagram; AND the modularization
-│   │                      decision (see below)
+│   │                      direction, data flow; the modularization decision; the
+│   │                      execution model, resource budget, and ownership matrix
+│   ├── blueprint.md       Mermaid diagrams: structure, top-level flow, states
+│   ├── messaging.md       channels, messages/events, buffer ownership, sequences
 │   ├── modules/           one file per module — INTERNAL boundaries
 │   ├── data-model.md      entities, fields, units, valid ranges, storage, lifetime
 │   └── decisions/         ADR-*: decision, why, alternatives rejected
@@ -217,6 +219,67 @@ Boundary rules:
 - A module may REQUIRE only another module's PROVIDES.
 - Record the dependency direction. It must be acyclic.
 - PROVIDES is what gets tested.
+
+## The architecture views
+
+Beside `modules/`, `data-model.md`, and `decisions/`, `architecture/` holds
+three documents: the overview, the blueprint, and the messaging detail. Each
+answers a different question and no fact is written in two of them.
+
+### `overview.md` — the system view
+
+Structure, boundaries, dependency direction, data flow, and the modularization
+decision. It also carries three required sections; mark one "Not applicable —
+<reason>" when it does not apply:
+
+- **Execution model** — one row per task and ISR: priority, trigger or period,
+  stack, deadline, and what it blocks on.
+- **Resource budget** — RAM, flash, and CPU per component, with the total and
+  the headroom.
+- **Ownership matrix** — every peripheral, pin, and piece of shared state, and
+  the one module that owns it.
+
+`overview.md` carries no REQ → component table. `testing/trace.md` maps every
+REQ to its function and test, and every module states what it owns.
+
+### `blueprint.md` — the high-level drawings
+
+Mermaid in fenced `mermaid` blocks, inside the markdown; no image files. Up to
+three diagrams, one per question:
+
+- the static structure — components and dependency direction
+- one top-level flow — plain arrows between components
+- the system state diagram — only when real states exist
+
+Rules for every diagram:
+
+- A caption line above the block names the question it answers and lists what
+  is omitted.
+- A node is a component named in `overview.md`. A node with no component is a
+  review finding.
+- An edge says what moves — the signal, message, or bytes. It names no
+  mechanism and no payload.
+- External things — hardware, network, user — use a distinct class, so the box
+  boundary is visible.
+- Twelve nodes is the ceiling. A bigger picture is two diagrams.
+
+### `messaging.md` — the module-to-module detail
+
+The detail under the blueprint arrows. Required when more than one component
+exchanges data or events; otherwise "Not applicable — <reason>".
+
+- **Channels** — one row per mechanism: name, type (queue, event flag, pub/sub
+  topic, callback, pipe or socket, shared buffer), producer(s), consumer(s),
+  direction, sync or async.
+- **Messages and events** — one row per message: name, payload and size,
+  trigger (call, timer, ISR, received packet), delivery (lossy, overwrite,
+  blocking), context (ISR-safe, may block).
+- **Buffer ownership** — who allocates, who frees, how many in flight.
+- **Sequences** — one Mermaid sequence diagram per main exchange, so order and
+  blocking points are visible.
+
+Altitude rule: a mechanism name or payload appears only in `messaging.md`; a
+component box appears only in `blueprint.md`.
 
 ## Modularization is an explicit decision
 
