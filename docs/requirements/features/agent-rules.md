@@ -1,6 +1,6 @@
 # Feature — shared agent rules (`RULE.md`)
 
-Status: designed, pending build. Requirements: REQ-RULE-001…REQ-RULE-006 in
+Status: implemented. Requirements: REQ-RULE-001…REQ-RULE-006 in
 [../requirements.md](../requirements.md). Contract: IF-0003 / IF-0003a in
 [../../contracts/cli.md](../../contracts/cli.md). Decision:
 [ADR-0010](../../architecture/decisions/ADR-0010-shared-agent-rules.md).

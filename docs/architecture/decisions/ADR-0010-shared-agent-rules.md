@@ -1,6 +1,6 @@
 # ADR-0010 — shared agent rules carried in the body, written from `RULE.md`
 
-Status: designed, pending build. Spec:
+Status: implemented. Spec:
 [../../requirements/features/agent-rules.md](../../requirements/features/agent-rules.md).
 
 ## Context

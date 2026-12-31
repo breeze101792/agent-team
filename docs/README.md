@@ -15,7 +15,7 @@ described in `README.md` at the repo root.
 | — | [requirements/flows.md](requirements/flows.md) | final |
 | — | [requirements/features/custom-llm.md](requirements/features/custom-llm.md) | final |
 | — | [requirements/features/host-profile-overrides.md](requirements/features/host-profile-overrides.md) | final |
-| — | [requirements/features/agent-rules.md](requirements/features/agent-rules.md) | designed, pending build |
+| — | [requirements/features/agent-rules.md](requirements/features/agent-rules.md) | final |
 | — | [architecture/overview.md](architecture/overview.md) | final |
 | MOD-0001 | [architecture/modules/harness.md](architecture/modules/harness.md) | final |
 | MOD-0002 | [architecture/modules/fakes.md](architecture/modules/fakes.md) | final |
@@ -30,9 +30,9 @@ described in `README.md` at the repo root.
 | ADR-0005 | [architecture/decisions/ADR-0005-opt-in-real-verify.md](architecture/decisions/ADR-0005-opt-in-real-verify.md) | final |
 | ADR-0006 | [architecture/decisions/ADR-0006-bash-tui.md](architecture/decisions/ADR-0006-bash-tui.md) | final |
 | ADR-0007 | [architecture/decisions/ADR-0007-custom-overlay.md](architecture/decisions/ADR-0007-custom-overlay.md) | final |
-| ADR-0008 | [architecture/decisions/ADR-0008-overlay-host-profiles.md](architecture/decisions/ADR-0008-overlay-host-profiles.md) | accepted, pending build |
+| ADR-0008 | [architecture/decisions/ADR-0008-overlay-host-profiles.md](architecture/decisions/ADR-0008-overlay-host-profiles.md) | final |
 | ADR-0009 | [architecture/decisions/ADR-0009-host-profile-overrides.md](architecture/decisions/ADR-0009-host-profile-overrides.md) | final |
-| ADR-0010 | [architecture/decisions/ADR-0010-shared-agent-rules.md](architecture/decisions/ADR-0010-shared-agent-rules.md) | designed, pending build |
+| ADR-0010 | [architecture/decisions/ADR-0010-shared-agent-rules.md](architecture/decisions/ADR-0010-shared-agent-rules.md) | final |
 | IF-0001 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0005 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0006 | [contracts/cli.md](contracts/cli.md) | final |

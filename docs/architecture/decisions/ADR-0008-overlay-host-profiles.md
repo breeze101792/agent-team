@@ -1,6 +1,6 @@
 # ADR-0008 — Host profiles in the custom overlay, selected by bare name or absolute path
 
-**Status:** accepted; pending build
+**Status:** accepted; implemented
 
 ## Context
 

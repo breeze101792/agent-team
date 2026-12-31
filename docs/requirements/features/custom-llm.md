@@ -1,7 +1,6 @@
 # Feature — host-local overlay (`../custom_llm`)
 
-Status: implemented; host profiles in the overlay (REQ-OVL-009…012) designed,
-pending build. Requirements: REQ-OVL-001…REQ-OVL-012 in
+Status: implemented. Requirements: REQ-OVL-001…REQ-OVL-012 in
 [../requirements.md](../requirements.md). Contract: IF-0005 in
 [../../contracts/cli.md](../../contracts/cli.md). Decisions:
 [ADR-0007](../../architecture/decisions/ADR-0007-custom-overlay.md),

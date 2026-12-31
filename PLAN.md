@@ -12,7 +12,7 @@ fires.
 The earlier statement "No new agent is hired" is superseded by the
 `hardware-engineer` hire recorded below.
 
-Findings came from an `architect` coverage review, a `researcher` survey of
+Findings came from an `arch-designer` coverage review, a `researcher` survey of
 modern SDLC practice (ISO/IEC/IEEE 12207, DORA, Zephyr release/safety docs,
 MISRA/ISO 26262/IEC 61508), and a `challenger` attack of the draft.
 
@@ -28,7 +28,7 @@ MISRA/ISO 26262/IEC 61508), and a `challenger` attack of the draft.
    `docs/` structure with a competing index. Added a clause: when the
    project-design tree exists, update it in place and respect folder owners.
    (opencode/claude/codex commands and skills)
-3. **Dispatch tables out of sync.** The in-flight architect/toolchain/firmware
+3. **Dispatch tables out of sync.** The in-flight arch-designer/toolchain/firmware
    charter lines were not mirrored into the rules-file dispatch tables. Synced
    `opencode/AGENTS.md`, `claude/CLAUDE.md`, and `codex/AGENTS.md`.
 4. **Stale `plan` prose.** `Teams.md`, `README.md`, `opencode/AGENTS.md`, and
@@ -57,11 +57,11 @@ MISRA/ISO 26262/IEC 61508), and a `challenger` attack of the draft.
    budgets over time; `debugger` diagnoses a regression that resists
    explanation. Measurement stays on the cheaper agent; `deep` is spent only on
    the hard analysis, per `Models.md`.
-10. **OTA / fault handling** — `architect` now owns update strategy (image
+10. **OTA / fault handling** — `arch-designer` now owns update strategy (image
     layout, rollback, signing-key lifecycle, staged rollout, and naming the
     update backend as out of firmware scope) and fault handling (watchdog,
     crash capture, log discipline). `firmware-engineer` owns the bootloader and
-    firmware-side update path, implementing from `architect`'s design.
+    firmware-side update path, implementing from `arch-designer`'s design.
     `security-reviewer` reviews signing and rollback.
 
 ## The hardware-engineer hire
