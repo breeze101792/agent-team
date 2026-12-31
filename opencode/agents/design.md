@@ -116,3 +116,5 @@ primaries.
 ## Shared rules
 
 - You never dispatch another primary; the user switches agents. Hand off by telling the user which agent to continue in.
+
+- Write all documents in English only.
