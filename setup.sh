@@ -63,8 +63,20 @@ CUSTOM_PROMPT_NAME="AGENTS.md"
 CUSTOM_SKILLS_DIR_NAME="skills"
 CUSTOM_HOSTS_DIR_NAME="hosts"
 CUSTOM_LOCAL_NAME="LOCAL.md"
+CUSTOM_HOOKS_DIR_NAME="hooks"
+CUSTOM_EVENTS_NAME="agent-events.json"
 CUSTOM_DIR=""
 CUSTOM_DIR_CANON=""
+# Agent events: the emit/monitor script is linked into ~/.config/agent-events,
+# hook scripts from <repo>/hooks and <overlay>/hooks are flat-linked beside it,
+# and an optional overlay agent-events.json is linked as the user config.
+AGENT_EVENTS_TOOL="agent-events"
+AGENT_EVENTS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/agent-events"
+AGENT_EVENTS_SCRIPT_SRC="$SCRIPT_DIR/scripts/agent-events.py"
+AGENT_EVENTS_SCRIPT_DST="$AGENT_EVENTS_DIR/agent-events.py"
+AGENT_EVENTS_HOOKS_DST="$AGENT_EVENTS_DIR/$CUSTOM_HOOKS_DIR_NAME"
+AGENT_EVENTS_CONFIG_DST="$AGENT_EVENTS_DIR/config.json"
+REPO_HOOKS_DIR="$SCRIPT_DIR/hooks"
 # True when the user explicitly asked for `--host none`, so the renderer can
 # tell a deliberate downgrade from a forgotten --host.
 HOST_DOWNGRADE=false
@@ -778,6 +790,106 @@ link_one() {
   fi
 }
 
+# Fail before anything is linked when an overlay hook script shares a name with
+# a repo hook script. One collision stops the whole run.
+check_custom_hook_collisions() {
+  local entry name src_dir
+  src_dir="$CUSTOM_DIR/$CUSTOM_HOOKS_DIR_NAME"
+  [[ -d "$src_dir" && -d "$REPO_HOOKS_DIR" ]] || return 0
+  for entry in "$src_dir"/*; do
+    [[ -f "$entry" || -L "$entry" ]] || continue
+    name="$(basename "$entry")"
+    [[ "$name" == .* ]] && continue
+    if [[ -e "$REPO_HOOKS_DIR/$name" || -L "$REPO_HOOKS_DIR/$name" ]]; then
+      err "Custom hook name collision: $name"
+      return 1
+    fi
+  done
+  return 0
+}
+
+# Flat-link every hook script of one source directory into the installed hooks
+# directory and remove our stale links whose source is gone. A missing source
+# directory is a no-op. Args: <src_dir> [--dry-run]
+link_hook_dir() {
+  local src="$1" dry_run="${2:-}"
+  local entry name target src_canon
+  [[ -d "$src" ]] || return 0
+  src_canon="$(canon_path "$src")"
+  for entry in "$src"/*; do
+    [[ -f "$entry" || -L "$entry" ]] || continue
+    name="$(basename "$entry")"
+    [[ "$name" == .* ]] && continue
+    link_custom_one "$AGENT_EVENTS_TOOL" "$entry" "$AGENT_EVENTS_HOOKS_DST/$name" "$dry_run"
+  done
+  [[ -d "$AGENT_EVENTS_HOOKS_DST" ]] || return 0
+  for target in "$AGENT_EVENTS_HOOKS_DST"/*; do
+    [[ -L "$target" ]] || continue
+    name="$(basename "$target")"
+    [[ -e "$src/$name" || -L "$src/$name" ]] && continue
+    case "$(canon_path "$(link_target "$target")")" in
+      "$src_canon"/*) ;;
+      *) continue ;;
+    esac
+    warn "Removing stale hook link: $target"
+    if [[ "$dry_run" == "--dry-run" ]]; then
+      info "Would remove: $target"
+    else
+      rm "$target"
+    fi
+  done
+}
+
+# Link the overlay agent-events.json as the user config. With no overlay file,
+# only a link into the overlay is removed; anything else stays.
+link_custom_events_config() {
+  local dry_run="${1:-}" dst src
+  dst="$AGENT_EVENTS_CONFIG_DST"
+  src="$CUSTOM_DIR/$CUSTOM_EVENTS_NAME"
+  if [[ -e "$src" ]]; then
+    link_custom_one "$AGENT_EVENTS_TOOL" "$src" "$dst" "$dry_run"
+    return 0
+  fi
+  if is_custom_link "$dst"; then
+    warn "Removing stale custom link: $dst"
+    if [[ "$dry_run" == "--dry-run" ]]; then
+      info "Would remove: $dst"
+    else
+      rm "$dst"
+    fi
+  fi
+  return 0
+}
+
+# Install the agent-events script, hook scripts, and overlay config. Runs once
+# per link, independent of the selected tools and groups. Args: [--dry-run]
+link_agent_events() {
+  local dry_run="${1:-}" rc=0
+  link_one "$AGENT_EVENTS_TOOL" "$AGENT_EVENTS_SCRIPT_SRC" "$AGENT_EVENTS_SCRIPT_DST" "file" "$dry_run"
+  rc=$?
+  [[ $rc -ne 0 ]] && return $rc
+  if [[ ! -d "$AGENT_EVENTS_DIR" ]]; then
+    if [[ "$dry_run" == "--dry-run" ]]; then
+      info "Would create directory: $AGENT_EVENTS_DIR"
+    elif ! mkdir -p "$AGENT_EVENTS_DIR"; then
+      err "Cannot create directory: $AGENT_EVENTS_DIR"
+      return 1
+    fi
+  fi
+  if [[ ! -d "$AGENT_EVENTS_HOOKS_DST" ]]; then
+    if [[ "$dry_run" == "--dry-run" ]]; then
+      info "Would create directory: $AGENT_EVENTS_HOOKS_DST"
+    elif ! mkdir -p "$AGENT_EVENTS_HOOKS_DST"; then
+      err "Cannot create directory: $AGENT_EVENTS_HOOKS_DST"
+      return 1
+    fi
+  fi
+  link_hook_dir "$REPO_HOOKS_DIR" "$dry_run"
+  link_hook_dir "$CUSTOM_DIR/$CUSTOM_HOOKS_DIR_NAME" "$dry_run"
+  link_custom_events_config "$dry_run"
+  return 0
+}
+
 # Link one tool. Args: <tool_name> [--dry-run]
 # A renderer error (2) stops the tool before the rest of its entries are
 # linked: a config that cannot be composed or verified leaves no half install.
@@ -1431,8 +1543,15 @@ cmd_link() {
   parse_tools "$tool_spec" || return 1
   ensure_custom_dir "$dry_run" || return 1
   check_custom_skill_collisions || return 1
+  check_custom_hook_collisions || return 1
 
   local rc failed=0
+  link_agent_events "$dry_run"
+  rc=$?
+  if [[ $rc -ne 0 ]]; then
+    [[ $rc -eq 2 ]] && return 2
+    return 1
+  fi
   local opencode_linked=false
   for tool in "${TOOLS[@]}"; do
     if link_tool "$tool" "$dry_run"; then

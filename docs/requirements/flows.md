@@ -60,3 +60,30 @@
 - **Codex note:** Codex has no include file; its prompt text is rendered into
   `~/.codex/config.toml`. Editing `AGENTS.md` later needs
   `setup.sh render --host <spec>` (or another `link`).
+
+## F6 — Run a script when an agent stops or asks
+
+- **Trigger:** the user wants a notification or action when an agent finishes
+  its turn or asks a question.
+- **Steps:**
+  1. `setup.sh link opencode,claude,codex --host <spec>` installs the hook
+     entries and the `~/.config/agent-events/agent-events.py` symlink.
+  2. On Codex, run `/hooks` once and trust the installed entries.
+  3. Write `~/.config/agent-events/config.json` mapping `agent.stop` and
+     `agent.ask` to the script argv, e.g. `{"scripts": {"agent.ask":
+     [{"cmd": ["/path/notify.sh"], "timeout_s": 5}]}}`.
+  4. Work as usual; each mapped event runs the script with the record on stdin.
+- **Failure:** a script that exits non-zero or exceeds `timeout_s` is ignored
+  and killed; the agent is unaffected. `emit` writes nothing on error, so a
+  silent hook means check the state directory and the config JSON.
+
+## F7 — Check which session needs attention
+
+- **Trigger:** the user has several agent windows open and wants to know which
+  one waits for approval or an answer.
+- **Steps:** run `agent-events.py monitor` (or `watch -n 5 …`); rows with
+  `NEEDS-APPROVAL` or `NEEDS-ANSWER` are at the top, `STALE` marks a session
+  whose last event is over 900 s old.
+- **Failure:** a missing state directory prints `no sessions`; a session that
+  was killed without an end event turns `STALE` after 900 s, then is pruned
+  after 7 days.

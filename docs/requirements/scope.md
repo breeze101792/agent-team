@@ -22,6 +22,12 @@
   of each agent body, `setup.sh sync rules apply` rewriting it and propagating
   mirrors, and the audit failure for a missing or differing section. Cases
   T-0273…T-0285.
+- Agent events feature (`docs/requirements/features/agent-events.md`):
+  `scripts/agent-events.py emit` appends canonical events from all three tools
+  to per-session JSONL under the XDG state dir and runs scripts the user maps
+  to them; `monitor` prints one row per session; `claude/settings.json`,
+  `codex/config.toml`, and `opencode/plugins/agent-events.ts` carry the hook
+  wiring; `setup.sh link` installs the script symlink, the hook directory (`<repo>/hooks`, `<overlay>/hooks`), and the optional overlay `agent-events.json`. Cases T-0290…T-0311.
 
 ## Should-have
 
@@ -43,6 +49,9 @@
 | Overlay agents, commands, or per-skill groups | The overlay carries `AGENTS.md`, `skills/`, and `hosts/` only (features/custom-llm.md). |
 | Selecting the overlay copy of a same-name repo host by a bare spec | The repo copy wins a same-name overlay copy; the overlay copy is selected only by its absolute path (`--host /abs/path`), by design (ADR-0008). |
 | Verifying that the tools actually load `LOCAL.md` | Native include behaviour is established from tool docs/binaries (ADR-0007); the suite asserts what setup installs. |
+| Running the real Claude Code, Codex, or OpenCode binaries against the installed hooks | The suite asserts the installed hook entries and the emit/monitor behaviour from recorded payload shapes; live hook firing depends on tool versions and Codex hook trust (`deploy.md`, ADR-0011). |
+| A daemon, a web dashboard, or cross-session aggregation beyond reading the JSONL files | Rejected in ADR-0011; `monitor` is one-shot and stateless. |
+| Blocking, approving, or answering on the agent's behalf | Observe-only (REQ-EVT-005); permission and question decisions stay in the tool's own window. |
 
 ## Assumptions
 

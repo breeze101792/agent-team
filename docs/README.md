@@ -16,11 +16,15 @@ described in `README.md` at the repo root.
 | — | [requirements/features/custom-llm.md](requirements/features/custom-llm.md) | final |
 | — | [requirements/features/host-profile-overrides.md](requirements/features/host-profile-overrides.md) | final |
 | — | [requirements/features/agent-rules.md](requirements/features/agent-rules.md) | final |
+| — | [requirements/features/agent-events.md](requirements/features/agent-events.md) | design |
 | — | [architecture/overview.md](architecture/overview.md) | final |
 | MOD-0001 | [architecture/modules/harness.md](architecture/modules/harness.md) | final |
 | MOD-0002 | [architecture/modules/fakes.md](architecture/modules/fakes.md) | final |
 | MOD-0003 | [architecture/modules/bash32-lint.md](architecture/modules/bash32-lint.md) | final |
 | MOD-0004 | [architecture/modules/setup-ui.md](architecture/modules/setup-ui.md) | final |
+| MOD-0005 | [architecture/modules/agent-events.md](architecture/modules/agent-events.md) | design |
+| MOD-0006 | [architecture/modules/monitor.md](architecture/modules/monitor.md) | design |
+| MOD-0007 | [architecture/modules/opencode-events.md](architecture/modules/opencode-events.md) | design |
 | — | [ui/screens.md](ui/screens.md) | final |
 | — | [architecture/data-model.md](architecture/data-model.md) | final |
 | ADR-0001 | [architecture/decisions/ADR-0001-e2e-sandbox.md](architecture/decisions/ADR-0001-e2e-sandbox.md) | final |
@@ -33,12 +37,15 @@ described in `README.md` at the repo root.
 | ADR-0008 | [architecture/decisions/ADR-0008-overlay-host-profiles.md](architecture/decisions/ADR-0008-overlay-host-profiles.md) | final |
 | ADR-0009 | [architecture/decisions/ADR-0009-host-profile-overrides.md](architecture/decisions/ADR-0009-host-profile-overrides.md) | final |
 | ADR-0010 | [architecture/decisions/ADR-0010-shared-agent-rules.md](architecture/decisions/ADR-0010-shared-agent-rules.md) | final |
+| ADR-0011 | [architecture/decisions/ADR-0011-agent-events.md](architecture/decisions/ADR-0011-agent-events.md) | design |
 | IF-0001 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0005 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0006 | [contracts/cli.md](contracts/cli.md) | final |
+| IF-0007 | [contracts/cli.md](contracts/cli.md) | design |
+| IF-0008 | [contracts/cli.md](contracts/cli.md) | design |
+| IF-0009 | [contracts/schemas.md](contracts/schemas.md) | design |
 | IF-0004 | [contracts/fakes.md](contracts/fakes.md) | final |
 | — | [contracts/api.md](contracts/api.md) | N/A |
-| — | [contracts/schemas.md](contracts/schemas.md) | N/A |
 | — | [contracts/registers.md](contracts/registers.md) | N/A |
 | — | [contracts/protocols.md](contracts/protocols.md) | N/A |
 | — | [testing/TEST_PLAN.md](testing/TEST_PLAN.md) | final |
@@ -122,3 +129,20 @@ T-0273…T-0285.
 
 None. All decisions are recorded in the ADRs; assumptions are listed in
 [requirements/scope.md](requirements/scope.md).
+
+## Feature addition — agent events, monitor, and hook scripts
+
+`scripts/agent-events.py` turns each tool's native hook signal into one
+canonical event record under the XDG state directory
+(`~/.local/state/agent-events/<tool>-<session>.jsonl`) and runs the user's
+mapped scripts from `~/.config/agent-events/config.json`; `monitor` prints one
+row per session (`NEEDS-APPROVAL`, `NEEDS-ANSWER`, `WORKING`, `FAILED`,
+`STOPPED`, `STALE`, `ENDED`). No daemon; observe-only and fail-open. Claude
+hooks live in `claude/settings.json`, Codex hooks in `codex/config.toml`, and
+OpenCode is covered by `opencode/plugins/agent-events.ts` (MOD-0007); `setup.sh
+link` installs the script symlink and flat-links `<repo>/hooks/` and
+`<overlay>/hooks/` into `~/.config/agent-events/hooks/`, plus an optional
+`<overlay>/agent-events.json` as `~/.config/agent-events/config.json`. Spec in
+[requirements/features/agent-events.md](requirements/features/agent-events.md),
+requirements REQ-EVT-001…015, contracts IF-0007, IF-0008, IF-0009, decision
+ADR-0011, cases T-0290…T-0311.

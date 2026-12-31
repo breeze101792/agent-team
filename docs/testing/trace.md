@@ -80,8 +80,31 @@
 | REQ-RULE-004 | T-0279, T-0280, T-0281, T-0282, T-0285 | covered |
 | REQ-RULE-005 | T-0273, T-0274, T-0275, T-0283 | covered |
 | REQ-RULE-006 | T-0284 | covered |
+| REQ-EVT-001 | T-0290, T-0291, T-0292, T-0293, T-0308 | covered |
+| REQ-EVT-002 | T-0290, T-0294 | covered |
+| REQ-EVT-003 | T-0295, T-0307 | covered |
+| REQ-EVT-004 | T-0296 | covered |
+| REQ-EVT-005 | T-0297, T-0300 | covered |
+| REQ-EVT-006 | T-0298 | covered |
+| REQ-EVT-007 | T-0299 | covered |
+| REQ-EVT-008 | T-0300, T-0307 | covered |
+| REQ-EVT-009 | T-0301, T-0308 | covered |
+| REQ-EVT-010 | T-0302, T-0298 | covered |
+| REQ-EVT-011 | T-0303 | covered |
+| REQ-EVT-012 | T-0304, T-0306 | covered |
+| REQ-EVT-013 | T-0304, T-0306 | covered |
+| REQ-EVT-014 | T-0305; runtime: manual (`deploy.md`) | covered |
+| REQ-EVT-015 | T-0305 | covered |
+| REQ-EVT-016 | T-0306 | covered |
+| REQ-EVT-017 | T-0309 | covered |
+| REQ-EVT-018 | T-0310 | covered |
+| REQ-EVT-019 | T-0311 | covered |
+| REQ-OVL-014 | T-0309 | covered |
 
 No requirement is unverified.
+
+Live firing of the installed hooks in real OpenCode, Claude Code, and Codex is
+not tested (scope.md; ADR-0011) and is a manual check in `operations/deploy.md`.
 
 ## Test → requirement
 
@@ -196,6 +219,26 @@ No requirement is unverified.
 | T-0279 | REQ-RULE-003, REQ-RULE-004 |
 | T-0280, T-0281, T-0282, T-0285 | REQ-RULE-004 |
 | T-0284 | REQ-RULE-006 |
+| T-0290 | REQ-EVT-001, REQ-EVT-002 |
+| T-0291, T-0292, T-0293 | REQ-EVT-001 |
+| T-0294 | REQ-EVT-002 |
+| T-0295 | REQ-EVT-003 |
+| T-0296 | REQ-EVT-004 |
+| T-0297 | REQ-EVT-005, REQ-EVT-007 |
+| T-0298 | REQ-EVT-006, REQ-EVT-010 |
+| T-0299 | REQ-EVT-007 |
+| T-0300 | REQ-EVT-005, REQ-EVT-008 |
+| T-0301 | REQ-EVT-009 |
+| T-0302 | REQ-EVT-010 |
+| T-0303 | REQ-EVT-011 |
+| T-0304 | REQ-EVT-012, REQ-EVT-013 |
+| T-0305 | REQ-EVT-014, REQ-EVT-015 |
+| T-0306 | REQ-EVT-016, REQ-EVT-012, REQ-EVT-013 |
+| T-0307 | REQ-EVT-003, REQ-EVT-008 |
+| T-0308 | REQ-EVT-001, REQ-EVT-009 |
+| T-0309 | REQ-EVT-017, REQ-OVL-014 |
+| T-0310 | REQ-EVT-018 |
+| T-0311 | REQ-EVT-019 |
 
 ## Contract → test
 
@@ -231,3 +274,8 @@ No requirement is unverified.
 | IF-0002b `${NAME}` in new keys | T-0271 |
 | IF-0003a shared-rule section check and `rules apply` | T-0273–T-0285 |
 | Skill frontmatter rules and SKILL-LIST.md index | T-0286, T-0287 |
+| IF-0007 `agent-events.py` grammar, emit fail-open, prune, scripts, monitor table and `--json` | T-0290–T-0303, T-0307, T-0308 |
+| IF-0008 Claude and Codex hook entry shapes, command string and guard, payload fields | T-0291, T-0292, T-0293, T-0304, T-0306, T-0308 |
+| IF-0009 event record, caps, state derivation, script config | T-0290, T-0294, T-0295, T-0296, T-0300, T-0301, T-0308 |
+| MOD-0005/0006/0007 install: script symlink, plugin, link rules | T-0305 |
+| Hook and overlay-config install (IF-0005 hooks, IF-0009 `cmd[0]` resolution) | T-0309, T-0310 |

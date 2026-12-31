@@ -1,6 +1,6 @@
 # Feature — host-local overlay (`../custom_llm`)
 
-Status: implemented. Requirements: REQ-OVL-001…REQ-OVL-012 in
+Status: implemented; hooks addition design. Requirements: REQ-OVL-001…REQ-OVL-014 in
 [../requirements.md](../requirements.md). Contract: IF-0005 in
 [../../contracts/cli.md](../../contracts/cli.md). Decisions:
 [ADR-0007](../../architecture/decisions/ADR-0007-custom-overlay.md),
@@ -39,8 +39,11 @@ custom_llm/
 ├── skills/
 │   └── <name>/
 │       └── SKILL.md          one directory per skill, same shape as skills/<group>/<skill>
-└── hosts/
-    └── <name>.jsonc          optional: machine-local host profile, same schema as hosts/<name>.jsonc
+├── hosts/
+│   └── <name>.jsonc          optional: machine-local host profile, same schema as hosts/<name>.jsonc
+├── hooks/
+│   └── <name>                optional: hook script linked to ~/.config/agent-events/hooks/<name>
+└── agent-events.json         optional: event → script config linked to ~/.config/agent-events/config.json
 ```
 
 - `AGENTS.md` is plain markdown. It is appended after the tool's own rules.
@@ -50,8 +53,13 @@ custom_llm/
   `render-configs.py` for `--host`/`HOST_PROFILE` selection, by `setup.sh
   list-hosts`, and by the `setup.sh ui` picker. It is never linked into `$HOME`
   and never copied into the repo.
+- `hooks/<name>` scripts and the optional `agent-events.json` are installed by
+  `setup.sh link` per IF-0005 and the `agent-events` feature
+  (`features/agent-events.md`); link never creates them, and `render` ignores
+  them.
 - No path is required. An empty folder, or no folder, is a no-op. `link`
-  creates the folder and its `skills/` only; it never creates `hosts/`.
+  creates the folder and its `skills/` only; it never creates `hosts/` or
+  `hooks/`.
 - The first `setup link` creates the folder and its `skills/` subdirectory when
   they are absent, and writes nothing else: it never creates `AGENTS.md` and
   never edits the contents. `render` and `--dry-run` create nothing. A plain

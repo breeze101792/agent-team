@@ -47,3 +47,23 @@ failed: do not apply.
 
 Whole suite under 60 s on a laptop; one case is a tree copy plus one or more
 process spawns. No case waits on a timer or the network.
+
+## Agent events (MOD-0005, MOD-0006, MOD-0007)
+
+No build step; `scripts/agent-events.py` runs from the working tree and from
+the `~/.config/agent-events/agent-events.py` symlink that `setup.sh link`
+creates.
+
+```bash
+# emit one recorded payload (reads JSON on stdin)
+echo '{"session_id":"s1","cwd":"/work"}' | \
+  python3 scripts/agent-events.py emit --tool claude --event Stop
+
+# what needs attention
+python3 scripts/agent-events.py monitor
+python3 scripts/agent-events.py monitor --json
+```
+
+State directory: `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events`; user
+script config: `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json`
+(IF-0009). Cases: `python3 -m unittest tests.test_events` (T-0290–T-0311).

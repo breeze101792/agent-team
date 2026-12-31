@@ -21,6 +21,7 @@ tests/
 ├── test_sync.py        cases: sync CLI
 ├── test_all.py         cases: all, and the opt-in real verify
 ├── test_compat.py      cases: bash 3.2 rule
+├── test_events.py      cases: agent events, monitor, hook wiring (T-0290…T-0311)
 ├── test_overlay.py     cases: custom overlay (`../custom_llm`, T-0200…T-0217, overlay hosts T-0231…T-0237, T-0245…T-0249)
 ├── test_harness.py     cases: harness self-tests and clean baseline
 └── test_skills.py      cases: shared skill tree and SKILL-LIST.md index
@@ -86,3 +87,44 @@ Only what `contracts/cli.md` and `contracts/fakes.md` state, plus the
 filesystem tree of the sandbox. No assertion depends on the host machine:
 absolute paths, host LSP state (`LSP_DEPS`), or a real `ollama`/`opencode`
 install.
+
+## Agent events feature (MOD-0005, MOD-0006, MOD-0007)
+
+Spec: `requirements/features/agent-events.md`. Decision: ADR-0011.
+
+```
+claude/settings.json hooks ──┐
+codex/config.toml hooks    ──┼──▶ scripts/agent-events.py emit ──▶ state JSONL ──▶ monitor
+opencode/plugins/agent-events.ts ─┘         │
+                                            └──▶ user scripts (config.json)
+```
+
+| Module | File | Boundary |
+| --- | --- | --- |
+| MOD-0005 agent-events core | `scripts/agent-events.py` (`emit`) | native signal → canonical record → state file + mapped scripts |
+| MOD-0006 monitor | `scripts/agent-events.py` (`monitor`) | state files → one row per session |
+| MOD-0007 opencode adapter | `opencode/plugins/agent-events.ts` | OpenCode signals → MOD-0005 CLI |
+
+Dependency direction: MOD-0007 → MOD-0005 → state directory ← MOD-0006.
+Claude and Codex hook entries call MOD-0005's CLI directly (IF-0008).
+
+Modularization triggers:
+
+| Module | Trigger |
+| --- | --- |
+| MOD-0005 | Three tools, three payload shapes, one record format and one script dispatch; duplication across tool configs would drift and the record schema needs one owner |
+| MOD-0006 | The reader is a separate CLI path with its own derivation rules and tests; keeping it out of `emit` keeps the hook path minimal, since `emit` runs inside every tool hook |
+| MOD-0007 | OpenCode is the only tool whose signals are not shellable hook events; the plugin is the one place that maps them |
+
+No daemon and no module owns a long-lived process: each `emit` and `monitor`
+call is one process. Execution model: one `python3` per hook call, worst-case
+duration the sum of script `timeout_s` values (default 5 s each).
+
+## Test-suite boundary for the new feature
+
+The cases for `agent-events.py` follow the same sandbox and contract rules as
+the rest (ADR-0001, ADR-0002): they run the real script with `HOME`,
+`XDG_STATE_HOME`, and `XDG_CONFIG_HOME` inside the sandbox, feed recorded
+native hook payloads on stdin, and assert the state directory, exit codes, and
+stdout. The installed hook entries are asserted on the rendered files; no tool
+binary runs.

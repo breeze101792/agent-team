@@ -97,3 +97,21 @@ run that creates and removes a temporary file inside the sandbox is a failure.
   value passed to `--host` (`none`, a bare name, or an absolute path); `label`
   is the Screen 1 text. A **host spec** is resolved by the IF-0001 "Host spec"
   table to a regular profile file.
+
+## Agent-events state (outside the test sandbox)
+
+Runtime state of the event system, written by `agent-events.py emit` (MOD-0005)
+and read by `monitor` (MOD-0006). Formats are in
+`contracts/schemas.md` (IF-0009); the sandbox places `XDG_STATE_HOME`,
+`XDG_CONFIG_HOME`, and `HOME` inside `<sb>` so cases never touch the user's
+files.
+
+| Path | Kind | Content |
+| --- | --- | --- |
+| `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events/` | directory, mode 0700 | one file per session; created on first emit |
+| `.../<tool>-<session>.jsonl` | file, append-only | one record per line (IF-0009); mtime is the last event time; pruned after 7 days |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/config.json` | file, optional, user-owned | event → script entries (IF-0009); never created by setup |
+| `~/.config/agent-events/agent-events.py` | symlink | `<repo>/scripts/agent-events.py`, created by `setup.sh link` |
+
+Row state is derived, never stored: the last valid record of a file plus the
+current time gives the monitor state (IF-0009).

@@ -52,5 +52,98 @@
     }
   },
   "terminalTitleFromRename": false,
-  "theme": "dark"
+  "theme": "dark",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event PreToolUse >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event PermissionRequest >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event PostToolUse >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event Stop >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event StopFailure >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event Interrupt >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event SessionStart >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event SessionEnd >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event UserPromptSubmit >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ]
+  }
 }

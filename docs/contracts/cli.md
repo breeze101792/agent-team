@@ -272,6 +272,8 @@ absent; nothing is ever written into it. Design:
 | `<overlay>/AGENTS.md` | optional file | markdown added to the system prompt; `${NAME}` is literal, not expanded |
 | `<overlay>/skills/<name>/` | optional dirs | one skill per directory, flat-linked like a shared skill; `setup.sh list-custom-skills` prints the names |
 | `<overlay>/hosts/<name>.jsonc` | optional files | host profiles, same schema as `<repo>/hosts/<name>.jsonc`; resolved by the IF-0001 "Host spec" table (the repo profile wins a same-name overlay copy anchored by its absolute path); never linked into `$HOME`; never created by `setup.sh` or the renderer |
+| `<overlay>/hooks/<name>` | optional files | hook scripts, flat-linked to `~/.config/agent-events/hooks/<name>` on every link, never group-filtered; a name shared with `<repo>/hooks/<name>` exits 1 `Custom hook name collision: <name>` before anything is linked (IF-0005 hooks, REQ-EVT-017; script resolution IF-0007) |
+| `<overlay>/agent-events.json` | optional file | event → script config, symlinked to `~/.config/agent-events/config.json` (IF-0009); when absent, a symlink there under `<overlay>` is removed and a real file or foreign symlink is untouched |
 
 ### Installed by `setup.sh link` (per tool, after its repo entries)
 
@@ -339,3 +341,160 @@ A hidden file at the repository root, listed in `.gitignore`, written only by
 | a field the run did not use keeps its previous value; the file is re-read at write time and only used keys are replaced |
 | a write failure, a read-only repo, a symlink, a directory, or a non-regular file (e.g. a FIFO) at the path is ignored with no output: the result line and exit code are unchanged |
 | last writer wins |
+
+## IF-0007 — `scripts/agent-events.py`
+
+The event script invoked by the three tools' hooks, and the monitor command.
+Design: `requirements/features/agent-events.md`; record, config, and state
+formats: IF-0009 in `schemas.md`.
+
+### Grammar
+
+| Input | Result |
+| --- | --- |
+| `emit --tool <t> --event <signal>` | append one record and run mapped scripts; `--tool` is `opencode`, `claude`, or `codex` |
+| `monitor [--json]` | one-shot table or JSON array of session rows |
+| `--help`, `-h` | usage on stdout, exit 0 |
+| unknown subcommand, unknown `--tool`, missing `--event`, missing `--tool`, unknown `monitor` option | message on stderr, exit 2, nothing written |
+| `emit --tool opencode` | `--event` is a canonical event name (IF-0009) |
+| `emit --tool claude` or `codex` | `--event` is the native hook event name (IF-0008) |
+
+### `emit` behaviour
+
+| Step | Rule |
+| --- | --- |
+| read | read all of stdin; empty stdin counts as `{}`; malformed JSON or JSON that is not an object is a tool-facing failure (exit 0) |
+| map | per IF-0008 and the feature mapping tables; no mapping (including `SessionStart` source `compact`/`clear`) → write nothing, run nothing, exit 0 |
+| state dir | `${XDG_STATE_HOME:-$HOME/.local/state}/agent-events`; empty `XDG_STATE_HOME` uses the fallback; created mode 0700 when missing |
+| file | `<state dir>/<tool>-<session>.jsonl`; `<session>`: characters outside `[A-Za-z0-9._-]` → `_`, first 100 chars kept; absent or empty → `unknown` |
+| append | one line of at most 8192 bytes, `O_APPEND`, one write call; nothing buffered across calls |
+| prune | only after a successful append: `unlink` each `*.jsonl` in the state dir with mtime older than 7 days; ignore every error; a failed append prunes nothing |
+| scripts | config IF-0009; run the entries for the canonical event in list order; argv from `cmd`, a bare `cmd[0]` resolved to `<config dir>/hooks/<cmd[0]>` when that file exists else `PATH`; stdin the record line; env adds `AGENT_EVENTS_TOOL`, `AGENT_EVENTS_EVENT`, `AGENT_EVENTS_SESSION` (raw session id); cwd the state dir; per script `timeout_s` (default 5, 1–60); total budget `total_timeout_s` (default 10, 1–60) from the start of the script phase, no new script starts once spent; kill at the limit; ignore exit status; child stdout and stderr to `DEVNULL` |
+| fail-open | any error before or during append, prune, config read, or script run → exit 0, nothing on stdout or stderr |
+
+### `monitor` behaviour
+
+| Rule | Value |
+| --- | --- |
+| input | every `<state dir>/*.jsonl`; a file with no valid record is skipped |
+| record | last line that parses as a JSON object with `event` and `session_id`; malformed or partial lines skipped |
+| state | IF-0009 state table; `STALE` replaces `WORKING` only, when `now - ts > 900` |
+| order | state in the order `NEEDS-APPROVAL`, `NEEDS-ANSWER`, `WORKING`, `FAILED`, `STOPPED`, `STALE`, `ENDED`; inside a state newest `ts` first, then session id ascending |
+| text header | columns left-aligned and space-padded to widths `STATE` 14, `TOOL` 8, `SESSION` 8, `AGE` 5, `DIR` 40, `TITLE` 40, separated by two spaces; the last column is not padded |
+| `SESSION` | first 8 characters of `session_id` |
+| `AGE` | compact duration: `45s`, `4m`, `2h`, `3d`; floor; next unit at 60 |
+| `DIR` | `cwd` truncated from the left to 40 characters including a leading `…`; `null` → `-` |
+| `TITLE` | first question text of `agent.ask`, else `title`, else `-`; truncated right to 40 characters including a trailing `…` |
+| `--json` | stdout is one JSON array of `{state, tool, session_id, ts, age_s, cwd, title, event, data}`; missing string fields are `null` |
+| empty | missing or empty state dir: `no sessions` (text) or `[]` (`--json`), exit 0 |
+| exit | 0 for every monitor result, including unreadable files; 2 for an unknown option |
+
+## IF-0008 — agent hook wiring (external tool boundaries)
+
+The hook entries this repo installs, and the native payload fields `emit`
+reads. Hook formats: Claude Code (`code.claude.com/docs/en/hooks`), Codex
+hooks doc and source, OpenCode plugin API
+(`opencode.ai/docs/build/plugins/server`); checked 2026-12-31.
+
+### Command string
+
+Every handler command is one shell string:
+
+    python3 "${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py" emit --tool <tool> --event <EventName> >/dev/null 2>&1 || true
+
+The trailing redirect and `|| true` are part of the contract: they force
+exit 0 and empty output when Python cannot start or the script is missing, so
+a hook can never block a tool call or prompt. The path uses the same
+`XDG_CONFIG_HOME` fallback as `setup.sh link` and `emit`, so all three resolve
+the same directory. `--event` is the native hook event name shown in the
+tables below.
+
+### Claude Code — `claude/settings.json`
+
+Top-level `"hooks"` object, one array per event, one matcher group, one
+handler per group. Events with a matcher carry `"matcher"`; events without one
+omit the key. No `"timeout"` field.
+
+```jsonc
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "AskUserQuestion",
+        "hooks": [ { "type": "command", "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event PreToolUse >/dev/null 2>&1 || true" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "python3 \"${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py\" emit --tool claude --event Stop >/dev/null 2>&1 || true" } ] }
+    ]
+  }
+}
+```
+
+| Event | Matcher |
+| --- | --- |
+| `PreToolUse` | `AskUserQuestion` |
+| `PermissionRequest`, `PostToolUse`, `Stop`, `StopFailure`, `Interrupt`, `SessionStart`, `SessionEnd`, `UserPromptSubmit` | omitted |
+
+Exactly those nine events, one handler each. No other event or matcher is
+added.
+
+### Codex CLI — `codex/config.toml`
+
+One array-of-tables per event, then one handler table per event:
+
+```toml
+[[hooks.PreToolUse]]
+matcher = "^request_user_input$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'python3 "${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py" emit --tool codex --event PreToolUse >/dev/null 2>&1 || true'
+
+[[hooks.Stop]]
+
+[[hooks.Stop.hooks]]
+type = "command"
+command = 'python3 "${XDG_CONFIG_HOME:-$HOME/.config}/agent-events/agent-events.py" emit --tool codex --event Stop >/dev/null 2>&1 || true'
+```
+
+| Event | Matcher |
+| --- | --- |
+| `PreToolUse` | `^request_user_input$` |
+| `PermissionRequest`, `PostToolUse`, `Stop`, `Interrupt`, `SessionStart`, `SessionEnd`, `UserPromptSubmit` | key omitted |
+
+Exactly those eight events, one handler each.
+
+### Payload fields `emit` reads
+
+Claude Code and Codex (native hook JSON on stdin; Codex field names assumed
+equal to Claude Code's, RISK-EVT-4):
+
+| Canonical field | Source |
+| --- | --- |
+| `session_id` | `session_id` |
+| `cwd` | `cwd` |
+| `title` | `session_title` when present, else `null` |
+| `parent_id` | absent → `null` (no hook field used) |
+| `agent.stop` outcome | event name: `Stop` → `ok`, `StopFailure` → `failed`, `Interrupt` → `interrupted` |
+| `agent.ask` questions | `PreToolUse` with `tool_name == "AskUserQuestion"` (Claude) or `"request_user_input"` (Codex); from `tool_input.questions[]`, each item's `header`, `question`, and `options` (a string or an object with `label`); any other `tool_name` → unmapped |
+| `permission.ask` tool | `tool_name` of `PermissionRequest`, else `null` |
+| `SessionStart` filter | `source` in `startup`, `resume`, `fork` → `session.start`; `compact`, `clear` → unmapped |
+| `turn.resume` | `PostToolUse`, any `tool_name` |
+
+OpenCode — the plugin (MOD-0007) sends one JSON object as stdin and the
+canonical event name as `--event`:
+
+```json
+{"session_id": "ses_abc", "cwd": "/work/p", "title": "fix hooks", "parent_id": null,
+ "data": {"questions": [{"header": "Scope", "prompt": "Which tools?", "options": [{"label": "a"}]}]}}
+```
+
+| Key | Rule |
+| --- | --- |
+| `session_id` | required; the plugin reads it from the event or the tool hook context (`sessionID`) and sends it as `session_id` |
+| `cwd` | optional string from `location.directory`; absent → `null` |
+| `title` | optional string from `session.created` `title`; absent → `null` |
+| `parent_id` | optional string from `parentID`; absent → `null` |
+| `data.questions` | from the `question` tool input: each item's `header`, `prompt` (or `question` when `prompt` is absent), `options` (strings or `{label}`) |
+| `data.outcome` | `ok` / `failed` / `interrupted`, by the signal |
+| `data.tool` | from `permission.asked` when it names a tool, else `null` |
+| other keys | ignored (`emit` does not read `sessionID` from the payload) |
