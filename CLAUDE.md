@@ -156,7 +156,7 @@ stale.
 ## Rules
 
 1. **Plain English.** Write markdown files in concise, accurate, plain English: short declarative sentences, no metaphors, specific words over general ones.
-2. **English responses.** All communication with the user must be in English. Never respond in Chinese or any other language.
+2. **English responses.** Write to the user in English unless the user asks for another language. Never switch language on your own.
 
 ## User
 
