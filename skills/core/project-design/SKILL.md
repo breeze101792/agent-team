@@ -72,38 +72,55 @@ skill forbids.
 
 ### `ui/` layout
 
-When `docs/ui/` exists, it holds one markdown file per screen, a `parts/`
-folder with one per-part mockup per spec, and a `mockup/` folder with one
-self-contained full-page HTML demo:
+When `docs/ui/` exists, it holds the design guideline as two files, one
+markdown file per screen, a `parts/` folder with one per-part mockup per spec,
+and a `mockup/` folder with one self-contained full-page HTML demo:
 
 ```
 docs/ui/
 ├── README.md          index: every screen, its states, its spec file
-├── guidelines.md      the design guideline: tokens, components, a11y, do/don't
+├── guidelines.md      the rulebook: token table, rules, a11y, do/don't, change log
+├── guidelines.html    the reference: tokens + every component in every state, CSS inline
 ├── <name>.md          one per screen — layout, elements, tokens, states
-├── parts/<name>.html  one per spec — that part in every state, CSS inline
-└── mockup/            one HTML page, CSS inline, links every screen
+├── parts/<name>.html  one per spec — an example, may drift
+└── mockup/            one HTML page, CSS inline, links every screen — an example
 ```
+
+`guidelines.md` and `guidelines.html` are the reference. Both are written
+before any screen spec or mockup and change in the same edit.
+
+`guidelines.md` is the rulebook every screen follows: the token table, the
+component rules, responsive rules, accessibility, an explicit do/don't list,
+and a change log at the top with one line per deliberate change. It holds no
+markup; it points at `guidelines.html` for markup and CSS.
+
+`guidelines.html` is one standalone HTML page with its CSS inline, opening
+directly in a browser with no server and no external assets. It defines the
+tokens as CSS variables (`:root` plus a dark and a light theme class) and
+shows every component — button, dropdown, text field, checkbox, modal, nav —
+in every state, with the real class names the coder will implement. Its
+markup and CSS are the canonical ones.
 
 `docs/ui/README.md` indexes each spec markdown and its `parts/<name>.html`
 beside it.
 
-The mockup is one HTML file with its CSS inline, not a set of files. It is
-reference material for the implementer, not source.
+Each `<name>.md` spec cites the guideline — the `guidelines.md` section and
+the class names from `guidelines.html` — and never copies markup out of an old
+part.
 
 Each `<name>.md` spec has a per-part mockup at `docs/ui/parts/<name>.html`,
 named after the spec: one self-contained HTML page per component or feature
 spec, CSS inline, opening directly in a browser with no server and no external
-assets. It uses the design tokens as CSS variables and the real component class
-names the coder will implement. It shows that one part in every state as
-labelled boards, dark and light, with a phone-width board when the part appears
-on mobile; each board carries a short caption naming the state and the spec
-section it comes from. Optional minimal JavaScript for demo toggles is fine.
-It is not source.
+assets. It shows that one part in every state as labelled boards, dark and
+light, with a phone-width board when the part appears on mobile; each board
+carries a short caption naming the state and the spec section it comes from.
+Optional minimal JavaScript for demo toggles is fine.
 
-The design guideline is the rulebook every screen follows: tokens, component
-states, responsive rules, accessibility, and an explicit do/don't list. Write
-it before the per-screen files and keep it current when a screen adds a rule.
+The mockup is one HTML file with its CSS inline, not a set of files.
+
+Parts and the mockup are examples, not references. They may drift from the
+guideline. If a part, the mockup, or a screen spec contradicts the guideline,
+the guideline wins.
 
 ## Module boundary vs contract boundary
 
