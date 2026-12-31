@@ -54,7 +54,14 @@ PROVIDER_KEY = "provider"
 DRIFT_LINE = "// drift probe written by the case\n"
 AVAILABLE = re.compile(r"Available:\s*(.+)")
 TERMS = ("dumb", "xterm")
-CORE_SKILLS = ("ascii-diagram", "project-design", "review-feature", "staffing")
+CORE_SKILLS = (
+    "ascii-diagram",
+    "explain",
+    "independent-judgment",
+    "project-design",
+    "review-feature",
+    "staffing",
+)
 CORE_COMMANDS = (
     "design.md",
     "docs.md",

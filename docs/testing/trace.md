@@ -230,3 +230,4 @@ No requirement is unverified.
 | IF-0002b developer_instructions precedence, marker and no-host note, target mode, masking | T-0265–T-0270 |
 | IF-0002b `${NAME}` in new keys | T-0271 |
 | IF-0003a shared-rule section check and `rules apply` | T-0273–T-0285 |
+| Skill frontmatter rules and SKILL-LIST.md index | T-0286, T-0287 |

@@ -20,7 +20,7 @@ than the CLI), real `ollama` network pulls, real bash 3.2 execution (RISK-0004).
 - stdlib `unittest`, discovery from `tests/` (ADR-0002).
 - Files: `tests/harness.py`, `tests/compat.py`, `tests/fixtures.py`,
   `tests/fakes/{ollama,opencode}`, `tests/profiles/{fixture,other}.jsonc`,
-  and ten `tests/test_*.py` modules (`architecture/overview.md`).
+  and eleven `tests/test_*.py` modules (`architecture/overview.md`).
 - One `Sandbox` per test method, created in the test body or `setUp`, closed in
   `addCleanup`; never shared between methods.
 

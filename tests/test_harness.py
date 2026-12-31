@@ -86,10 +86,10 @@ class HarnessCases(harness.SandboxTestCase):
         )
         counts = {name: count for name, count, _ in rows}
         members = {name: names for name, _, names in rows}
-        self.assertEqual(counts["core"], 10, result.describe())
+        self.assertEqual(counts["core"], 12, result.describe())
         self.assertEqual(counts["web"], 2, result.describe())
         self.assertEqual(counts["nas"], 1, result.describe())
-        self.assertEqual(counts["all"], 13, result.describe())
+        self.assertEqual(counts["all"], 15, result.describe())
         self.assertEqual(
             members["all"],
             members["core"] + members["web"] + members["nas"],

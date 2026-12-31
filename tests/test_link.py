@@ -25,13 +25,22 @@ CODEX_SKILLS = fixtures.CODEX_SKILLS
 BACKUP_SUFFIX = fixtures.BACKUP_SUFFIX
 SHARED_SKILLS = (
     "ascii-diagram",
+    "explain",
+    "independent-judgment",
     "private-search",
     "project-design",
     "review-feature",
     "staffing",
     "webapp-design",
 )
-CORE_SKILLS = ("ascii-diagram", "project-design", "review-feature", "staffing")
+CORE_SKILLS = (
+    "ascii-diagram",
+    "explain",
+    "independent-judgment",
+    "project-design",
+    "review-feature",
+    "staffing",
+)
 CORE_COMMANDS = (
     "design.md",
     "docs.md",
@@ -162,7 +171,7 @@ class LinkCases(harness.SandboxTestCase):
             children(sandbox, CODEX_SKILLS), expected, result.describe()
         )
         self.assertEqual(
-            len(children(sandbox, CODEX_SKILLS)), 11, result.describe()
+            len(children(sandbox, CODEX_SKILLS)), 13, result.describe()
         )
 
     def test_t0075_second_link_changes_nothing(self) -> None:
@@ -286,6 +295,8 @@ class LinkCases(harness.SandboxTestCase):
             ): (
                 (
                     "ascii-diagram",
+                    "explain",
+                    "independent-judgment",
                     "project-design",
                     "review-feature",
                     "staffing",

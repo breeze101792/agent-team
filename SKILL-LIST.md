@@ -21,7 +21,8 @@ link time; the default is `all`.
 | `project-design` | core | Design docs playbook — the `docs/` tree written before implementation when a change crosses a boundary. | yes | yes | yes |
 | `review-feature` | core | Review a branch or commit against its own intent: spec, test plan, per-requirement verdict. | yes | yes | yes |
 | `staffing` | core | Hiring playbook — agent file format, validation, and file locations. | yes | yes | yes |
-| `independent-judgment` | core | Form your own opinion from the evidence, not the framing; accept the user's decision once made. | yes | yes | yes |
+| `independent-judgment` | core | Form your own opinion from the evidence, not the framing; generate alternatives; accept the user's decision once made. | yes | yes | yes |
+| `explain` | core | Explain a concept or mechanism concisely: one-sentence answer, mental model, diagram. | yes | yes | yes |
 | `private-search` | nas | Web search through the user's private SearXNG instance on the NAS. | yes | yes | yes |
 
 ## Commands

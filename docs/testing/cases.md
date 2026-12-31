@@ -365,3 +365,14 @@ means the checked-in tree after `sync rules apply --all` has been run.
 | T-0283 | REQ-RULE-003, REQ-RULE-005 | move `## Shared rules` in `repo/opencode/agents/challenger.md` above its `## Guardrails` section; then add a second `## Shared rules` section at the end | `sync audit`; then `sync rules apply --all`; then `sync audit` | first audit exits 1 `section differs`; apply exit 0; final audit exit 0; one heading remains, last, and `## Guardrails` is intact |
 | T-0284 | REQ-RULE-006 | clean tree | `bash setup.sh --dry-run sync rules apply --all`; `bash setup.sh sync --dry-run rules apply --all`; `bash setup.sh sync rules apply --all` | the dry runs exit 0 and print the same diff with the tree unchanged; the plain run exits 0 and applies |
 | T-0285 | REQ-RULE-004 | clean tree; edit `repo/RULE.md` so a rule changes; make one codex mirror unable to round-trip (the `tester` source body made to contain `"""`); snapshot | `sync rules apply --all` | exit 2 naming the file that failed to compose; every source and mirror byte-identical (nothing written before all texts validate) |
+
+## R — shared skill tree and index (T-0286, T-0287)
+
+The shared skills live under `skills/<group>/<name>/SKILL.md` and are indexed in
+`SKILL-LIST.md` under `## Skills`. Each case reads the sandbox copy of those
+files; no command runs.
+
+| ID | REQ | Arrange | Run | Expect |
+| --- | --- | --- | --- | --- |
+| T-0286 | skill frontmatter rules | clean tree | `unittest tests.test_skills` | every skill directory holds a `SKILL.md`; `name` equals the directory name, lowercase letters/digits/hyphens, at most 64 characters; `description` is non-empty, at most 1024 characters, and has no `<` |
+| T-0287 | SKILL-LIST.md index | clean tree; then one Skills row renamed in `repo/SKILL-LIST.md` | `unittest tests.test_skills` | clean tree passes; the renamed copy fails naming the drift; each row's group matches its folder |
