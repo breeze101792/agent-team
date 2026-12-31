@@ -3,9 +3,9 @@ description: Review code changes before they land — staged, unstaged, a commit
 allowed-tools: Read, Grep, Glob, Bash, Agent
 ---
 
-Review the changes described by: $ARGUMENTS — if empty, pick the default scope below. Use the `code-reviewer` subagent, or `firmware-reviewer` for a firmware change, via the Agent tool; this command selects the scope and hands it over.
+Review the changes described by: $ARGUMENTS — if empty, pick the default scope below. Use the `code-reviewer` subagent, `firmware-reviewer` for a firmware change, or `arch-reviewer` for an architecture review, via the Agent tool; this command selects the scope and hands it over.
 
-If the change is firmware — C, C++, or Rust on a microcontroller, SoC, or RTOS target — dispatch `firmware-reviewer` instead of `code-reviewer`. Never run both.
+If the change is firmware — C, C++, or Rust on a microcontroller, SoC, or RTOS target — dispatch `firmware-reviewer` instead of `code-reviewer`. Never run both. For an architecture review of as-built code — structure, boundaries, and module reuse — dispatch `arch-reviewer`.
 
 Decide what to review, in this order:
 

@@ -5,7 +5,7 @@ agent: build
 
 Review the changes described by: $ARGUMENTS — if empty, pick the default scope below.
 
-If the change is firmware — C, C++, or Rust on a microcontroller, SoC, or RTOS target — dispatch `firmware-reviewer` instead of `code-reviewer`. Never run both.
+If the change is firmware — C, C++, or Rust on a microcontroller, SoC, or RTOS target — dispatch `firmware-reviewer` instead of `code-reviewer`. Never run both. For an architecture review of as-built code — structure, boundaries, and module reuse — dispatch `arch-reviewer`.
 
 Decide what to review, in this order:
 

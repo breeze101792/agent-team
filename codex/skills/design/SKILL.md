@@ -12,7 +12,7 @@ Codex has no separate design primary, so the main agent plays the design stage: 
 Dispatch the custom agents for the deep sections, then assemble and write the docs yourself:
 
 - `product-designer` — requirements, scope, and flows (`requirements/`).
-- `architect` — `architecture/`, `contracts/`, `reference/`, and the data model.
+- `arch-designer` — `architecture/`, `contracts/`, `reference/`, and the data model.
 - `ui-designer` — the `ui/` folder when one exists.
 - `hardware-engineer` — the `hardware/` folder when one exists.
 - `researcher` — when a fact must be established.

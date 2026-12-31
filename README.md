@@ -79,10 +79,10 @@ Four departments, each headed by a primary agent:
   collate, and verify. Leads Software, Test, and Hardware.
 - **`plan`** — Plan department. Read-only: writes no files. Consults the
   read-only agents only — `explore`, `researcher`, `financial-researcher`,
-  `architect`, `challenger`, `code-reviewer`, `firmware-reviewer`,
-  `security-reviewer`, and `hardware-engineer` — settles the decision, and hands
-  the design work to `design` when the change crosses a boundary, and execution
-  to `build`. Leads Research and Critique.
+  `arch-designer`, `challenger`, `arch-reviewer`, `code-reviewer`,
+  `firmware-reviewer`, `security-reviewer`, and `hardware-engineer` — settles
+  the decision, and hands the design work to `design` when the change crosses
+  a boundary, and execution to `build`. Leads Research and Critique.
 - **`design`** — Design department. Writes `docs/**` only. Turns an agreed
   decision into a build-ready design and mockup, then hands `docs/` to `build`.
   Leads Design.
@@ -96,12 +96,12 @@ unchanged boundary skips the design stage.
 
 | Department | Teams | Agents |
 |------|-------|--------|
-| build | Software | `code-reviewer`, `debugger`, `firmware-engineer`, `firmware-reviewer`, `python-engineer`, `security-reviewer`, `web-engineer`, `toolchain-engineer` |
+| build | Software | `arch-reviewer`, `code-reviewer`, `debugger`, `firmware-engineer`, `firmware-reviewer`, `python-engineer`, `security-reviewer`, `web-engineer`, `toolchain-engineer` |
 | build | Test | `tester`, `hil-tester` |
 | build | Hardware | `hardware-engineer` |
 | Plan | Research | `researcher`, `financial-researcher` |
 | Plan | Critique | `challenger` |
-| Design | Design | `product-designer`, `architect`, `ui-designer` |
+| Design | Design | `product-designer`, `arch-designer`, `ui-designer` |
 | AI | — | `ai` (primary), `harness-engineer`, `recruiter` |
 
 The teams are capability **pools**, not fixed reporting lines. Each primary

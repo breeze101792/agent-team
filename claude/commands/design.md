@@ -12,7 +12,7 @@ You are the design stage: write `docs/` only, never source. Load the `project-de
 Dispatch the specialists for the deep sections, then assemble and write the docs yourself:
 
 - `product-designer` — requirements, scope, and flows (`requirements/`).
-- `architect` — `architecture/`, `contracts/`, `reference/`, and the data model.
+- `arch-designer` — `architecture/`, `contracts/`, `reference/`, and the data model.
 - `ui-designer` — the `ui/` folder when one exists.
 - `hardware-engineer` — the `hardware/` folder when one exists.
 - `researcher` — when a fact must be established.

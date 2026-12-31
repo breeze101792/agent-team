@@ -12,7 +12,7 @@ Load the `project-design` skill and follow it as the checklist. Survey the proje
 Dispatch the design specialists for the deep sections, then assemble and write the docs yourself:
 
 - `product-designer` — requirements, scope, and flows (`requirements/`).
-- `architect` — `architecture/`, `contracts/`, `reference/`, and the data model.
+- `arch-designer` — `architecture/`, `contracts/`, `reference/`, and the data model.
 - `ui-designer` — the `ui/` folder when one exists.
 - `hardware-engineer` — the `hardware/` folder when one exists.
 - `researcher` — when a fact must be established.

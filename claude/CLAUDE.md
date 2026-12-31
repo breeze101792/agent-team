@@ -34,7 +34,7 @@ detail.
 
 To settle the shape of a change before any code is written, adopt a read-only
 planning posture: use plan mode (Shift+Tab) and investigate with the built-in
-`Explore` subagent, `architect`, and `hardware-engineer`, produce a concrete
+`Explore` subagent, `arch-designer`, and `hardware-engineer`, produce a concrete
 plan without editing, and hand execution back to normal mode once it is
 approved. Plan mode writes nothing; design docs are written in normal mode —
 decision settled first, then `docs/` when the change crosses a boundary, then
@@ -85,7 +85,8 @@ Grouped by team. Each agent's own `description` carries the full detail and the
 
 - Research (Plan): `researcher` sourced facts with citations;
   `financial-researcher` sourced financial models for markets.
-- Software (build): `code-reviewer` diff and commit review; `debugger` root
+- Software (build): `arch-reviewer` as-built architecture review;
+  `code-reviewer` diff and commit review; `debugger` root
   cause of a hard bug; `firmware-engineer` C, C++, Rust on target;
   `firmware-reviewer` firmware diff review; `python-engineer` Python apps and
   tools; `security-reviewer` security review; `web-engineer` full-stack web;
@@ -96,7 +97,7 @@ Grouped by team. Each agent's own `description` carries the full detail and the
 - Hardware (build): `hardware-engineer` schematic, PCB, RTL, and datasheet
   review.
 - Design (Design): `product-designer` product scope, flows, and acceptance;
-  `architect` system structure and boundaries; `ui-designer` UI specs and
+  `arch-designer` system structure and boundaries; `ui-designer` UI specs and
   mockup.
 - AI: `harness-engineer` agent-tool config; `recruiter` writes approved hires.
 

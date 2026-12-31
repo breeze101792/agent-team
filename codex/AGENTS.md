@@ -34,7 +34,7 @@ detail.
 
 Adopt a read-only planning posture when the user wants to decide the shape of a
 change before any code is written: investigate with the built-in `explorer`,
-`architect`, and `hardware-engineer`, weigh options, and produce a concrete plan
+`arch-designer`, and `hardware-engineer`, weigh options, and produce a concrete plan
 without editing. Hand execution back to the normal working mode once the plan is
 approved. Design docs are written in normal mode — decision settled first, then
 `docs/` when the change crosses a boundary, then implementation.
@@ -81,7 +81,8 @@ Grouped by team. Each agent's own `description` carries the full detail and the
 
 - Research (Plan): `researcher` sourced facts with citations;
   `financial-researcher` sourced financial models for markets.
-- Software (build): `code-reviewer` diff and commit review; `debugger` root
+- Software (build): `arch-reviewer` as-built architecture review;
+  `code-reviewer` diff and commit review; `debugger` root
   cause of a hard bug; `firmware-engineer` C, C++, Rust on target;
   `firmware-reviewer` firmware diff review; `python-engineer` Python apps and
   tools; `security-reviewer` security review; `web-engineer` full-stack web;
@@ -92,7 +93,7 @@ Grouped by team. Each agent's own `description` carries the full detail and the
 - Hardware (build): `hardware-engineer` schematic, PCB, RTL, and datasheet
   review.
 - Design (Design): `product-designer` product scope, flows, and acceptance;
-  `architect` system structure and boundaries; `ui-designer` UI specs and
+  `arch-designer` system structure and boundaries; `ui-designer` UI specs and
   mockup.
 - AI: `harness-engineer` agent-tool config; `recruiter` writes approved hires.
 

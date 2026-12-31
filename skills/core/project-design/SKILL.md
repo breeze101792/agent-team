@@ -298,7 +298,7 @@ project-root file. It consults the design specialists for the deep sections,
 then writes the final text itself:
 
 - `product-designer` — requirements, scope, and flows (`requirements/`).
-- `architect` — `architecture/`, `contracts/`, `reference/`, and the data model.
+- `arch-designer` — `architecture/`, `contracts/`, `reference/`, and the data model.
 - `ui-designer` — the `ui/` folder when one exists.
 - `hardware-engineer` — the `hardware/` folder when one exists.
 - `researcher` — when a fact must be established.
@@ -306,9 +306,9 @@ then writes the final text itself:
 - `challenger` — attack the finished draft before it is called done.
 
 On opencode, `design` can dispatch `product-designer`, `ui-designer`,
-`architect`, `challenger`, `researcher`, `financial-researcher`,
-`hardware-engineer`, `firmware-reviewer`, `code-reviewer`, `security-reviewer`,
-`explore`, and the generic `general` helper. It cannot dispatch `tester`,
+`arch-designer`, `challenger`, `researcher`, `financial-researcher`,
+`hardware-engineer`, `arch-reviewer`, `firmware-reviewer`, `code-reviewer`,
+`security-reviewer`, `explore`, and the generic `general` helper. It cannot dispatch `tester`,
 `toolchain-engineer`, `debugger`, any implementer, `harness-engineer`,
 `recruiter`, `ai`, or another primary.
 

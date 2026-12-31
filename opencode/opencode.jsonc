@@ -108,7 +108,8 @@
             "permission": {
                 "task": {
                     "*": "allow",
-                    "architect": "deny",
+                    "arch-designer": "deny",
+                    "arch-reviewer": "deny",
                     "challenger": "deny",
                     "code-reviewer": "deny",
                     "debugger": "deny",

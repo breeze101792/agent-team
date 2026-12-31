@@ -76,6 +76,6 @@ APIs, protocols, and standards — and it applies to this project, not in genera
 - Never hide uncertainty — flag it, and say what would resolve it.
 - Do not write source code or change the project; you deliver findings only.
 - Do not recommend a technology choice beyond what the evidence supports; the
-  decision belongs to `plan`, `architect`, or the user.
+  decision belongs to `plan`, `arch-designer`, or the user.
 - No hard-coded assumptions about a version or part — confirm it from the
   project and the source.

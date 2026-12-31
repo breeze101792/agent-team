@@ -19,10 +19,10 @@ definition works across opencode, Claude Code, and Codex.
 
 | Profile | Tier | Requires | Model requirement | Agents |
 | --- | --- | --- | --- | --- |
-| `deep` | deep | tool_call | the largest reasoning model the host offers | `architect`, `debugger` |
+| `deep` | deep | tool_call | the largest reasoning model the host offers | `arch-designer`, `debugger` |
 | `fast` | fast | tool_call | the host's default model | `code-reviewer`, `harness-engineer`, `tester`, `recruiter`, `researcher`, `product-designer` |
 | `vision` | fast | tool_call, vision | a fast model that accepts images | `ui-designer`, `hardware-engineer` |
-| `inherit` | — | — | none: the session model | `ai`, `build`, `plan`, `challenger`, `security-reviewer`, `firmware-engineer`, `firmware-reviewer`, `python-engineer`, `web-engineer`, `toolchain-engineer`, `hil-tester`, `financial-researcher` |
+| `inherit` | — | — | none: the session model | `ai`, `build`, `plan`, `challenger`, `arch-reviewer`, `security-reviewer`, `firmware-engineer`, `firmware-reviewer`, `python-engineer`, `web-engineer`, `toolchain-engineer`, `hil-tester`, `financial-researcher` |
 
 These are requirements, not picks: they say which kind of session model suits
 each profile. Which concrete model satisfies it is the host's business.

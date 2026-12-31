@@ -141,9 +141,9 @@ Dispatch the design agents in this order:
    error, and edge states, the design tokens, a per-part mockup HTML under
    `docs/ui/parts/<name>.html` named after its spec, and the full-page
    reference HTML/CSS mockup under `docs/ui/mockup/`.
-3. `architect` — `docs/architecture/` (overview, `data-model.md`, `modules/`)
+3. `arch-designer` — `docs/architecture/` (overview, `data-model.md`, `modules/`)
    and `docs/contracts/api.md`. The API doc carries the `{ok, data/error}` shape
-   on every endpoint. The architect also fixes module reuse: one fetch wrapper,
+   on every endpoint. The arch-designer also fixes module reuse: one fetch wrapper,
    one auth decorator, one storage layer, one set of error helpers.
 
 Create `docs/security/` when the app has auth or takes untrusted input. Write
@@ -155,7 +155,7 @@ its own:
 
 - `product-designer` — every flow and edge case appears in the UI docs and the
   API doc.
-- `architect` — every UI state can be produced by the planned endpoints and
+- `arch-designer` — every UI state can be produced by the planned endpoints and
   modules, and every endpoint can be implemented from the data model.
 - `ui-designer` — every page and state named in the flows has a design.
 
@@ -397,7 +397,8 @@ Follow the conventions above. Convention 10 applies to every endpoint.
 3. Smoke-test the health of each page and endpoint with curl.
 4. Confirm no endpoint returns HTML on an API error.
 5. Stop the server.
-6. Run `code-reviewer` on the new project. Run `security-reviewer` too when the
+6. Run `code-reviewer` on the new project, and `arch-reviewer` for its module
+   structure and shared layers. Run `security-reviewer` too when the
    app has auth or takes untrusted input. Fix every blocking finding, then run
    the tests again.
 7. Report which files were created, the port, and how to run it.

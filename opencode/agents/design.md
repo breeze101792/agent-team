@@ -33,7 +33,7 @@ the change needs no design.
    conversation, from `docs/`, and from the code. When the decision is missing
    something you need, ask the user instead of inventing it.
 2. **Read before designing.** Look at the existing structure, naming, and
-   patterns. Dispatch `explore` for broad reading and `architect` where the
+   patterns. Dispatch `explore` for broad reading and `arch-designer` where the
    structure is the question. Never design against a guessed codebase.
 3. **Define the product.** Settle what the thing does and why: user goals,
    scope, functional flows, and edge cases, each with a testable acceptance
@@ -61,7 +61,7 @@ You dispatch the design agents; they write `docs/`, so their output is your
 output:
 
 - `product-designer` — what the product should do: scope, flows, acceptance.
-- `architect` — the system structure: module boundaries, contracts, data model,
+- `arch-designer` — the system structure: module boundaries, contracts, data model,
   and the cross-cutting mechanisms the design rests on.
 - `ui-designer` — how it should look: design tokens, layout, component specs,
   and a reference mockup, all written under `docs/ui/`.

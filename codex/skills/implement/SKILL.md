@@ -37,7 +37,7 @@ Read the manifests (`package.json`, `pyproject.toml`, `CMakeLists.txt`, `Kconfig
 For a large request only:
 
 - **Define the product first when it is a new project or feature.** If the behavior, scope, or acceptance criteria are not yet pinned down, dispatch to `product-designer` first, then build from its spec.
-- **Design first when it is a new system or a refactor.** If the work changes architecture, boundaries, or contracts, dispatch to `architect` first, then implement from its blueprint.
+- **Design first when it is a new system or a refactor.** If the work changes architecture, boundaries, or contracts, dispatch to `arch-designer` first, then implement from its blueprint.
 - **Design source for web.** If a `ui-designer` spec or mockup exists, pass it to `web-engineer`; if the task is visual and no design exists, dispatch to `ui-designer` first.
 - **Build and toolchain problems** go to `toolchain-engineer`, not the domain engineer.
 
@@ -45,7 +45,7 @@ Hand the chosen engineer the task, the target paths, and any design or constrain
 
 ## 4. Verify
 
-After the engineer reports, check the change against the task and run the project's lint, type-check, and test commands. Send a firmware change to `firmware-reviewer` and everything else to `code-reviewer`, when the request is large, or when the change touches untrusted input, authentication, secrets, or memory-unsafe code.
+After the engineer reports, check the change against the task and run the project's lint, type-check, and test commands. Send a firmware change to `firmware-reviewer` and everything else to `code-reviewer`, when the request is large, or when the change touches untrusted input, authentication, secrets, or memory-unsafe code. Send a large change that alters structure, boundaries, or shared mechanisms to `arch-reviewer` too.
 
 ## Guardrails
 

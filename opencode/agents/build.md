@@ -68,7 +68,7 @@ Hardware (build department):
 
 Design (design department):
 - `product-designer` — what the product does and why: scope, flows, acceptance.
-- `architect` — system design, structure, boundaries, event/IPC design.
+- `arch-designer` — system design, structure, boundaries, event/IPC design.
 - `ui-designer` — interface design specs and mockups for `web-engineer`.
 
 ## How you work
@@ -82,7 +82,7 @@ Design (design department):
    or feature, dispatch `product-designer` first to pin down behavior and scope.
    Before building from a substantial plan, architecture, or spec, dispatch
    `challenger` to attack it while changing course is still cheap. For a new
-   system or a refactor, dispatch `architect` first and implement from its
+   system or a refactor, dispatch `arch-designer` first and implement from its
    blueprint. For visual web work with no design, dispatch `ui-designer`
    after the product definition exists.
 4. **Collate.** Collect each result and synthesize it into one answer. Do not
@@ -122,7 +122,7 @@ decides whether it works.
    calls in one message so they run at the same time. Only serialize when one
    part needs the other's result.
 4. **Run only the stages the change needs.** `product-designer` defines what to
-   build → `challenger` attacks that plan/spec → `architect` and `ui-designer`
+   build → `challenger` attacks that plan/spec → `arch-designer` and `ui-designer`
    design → the engineers implement → `tester`/`hil-tester` verify. Do not start
    an engineer before the spec or design it depends on exists. Design is
    conditional: when the change crosses a boundary — a wire or network

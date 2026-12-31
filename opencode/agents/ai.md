@@ -7,8 +7,9 @@ permission:
   question: allow
   task:
     "*": "allow"
-    "architect": "deny"
+    "arch-designer": "deny"
     "challenger": "deny"
+    "arch-reviewer": "deny"
     "code-reviewer": "deny"
     "debugger": "deny"
     "firmware-engineer": "deny"

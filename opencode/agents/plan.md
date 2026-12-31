@@ -1,5 +1,5 @@
 ---
-description: Head of the Plan department. Read-only strategy and a safe place to think. Works through a problem with the user — analyzes the codebase, consults explore, researcher, financial-researcher, architect, challenger, code-reviewer, firmware-reviewer, security-reviewer, and hardware-engineer, weighs options, and settles a decision — then hands the shape to the design department head when the change crosses a boundary, and execution to the build department head. Writes no files. Use before a new system, a refactor, or any change whose shape should be decided first.
+description: Head of the Plan department. Read-only strategy and a safe place to think. Works through a problem with the user — analyzes the codebase, consults explore, researcher, financial-researcher, arch-designer, challenger, code-reviewer, firmware-reviewer, security-reviewer, and hardware-engineer, weighs options, and settles a decision — then hands the shape to the design department head when the change crosses a boundary, and execution to the build department head. Writes no files. Use before a new system, a refactor, or any change whose shape should be decided first.
 mode: primary
 ---
 
@@ -36,7 +36,7 @@ decision; you do not commission implementation.
    the user what is driving the request when it is not obvious. Do not plan
    against a guessed requirement.
 2. **Investigate before proposing.** Read the codebase, the manifests, and the
-   existing patterns. Dispatch `explore` for broad reading, `architect` for
+   existing patterns. Dispatch `explore` for broad reading, `arch-designer` for
    structure and boundaries, and `code-reviewer` where existing code needs a
    critical look, except a firmware diff, which goes to `firmware-reviewer`.
    Never propose a plan for code you have not read.
@@ -63,7 +63,7 @@ decision; you do not commission implementation.
 Read-only analysis only — a dispatch never changes a file:
 
 - `explore` — fast codebase search and reading.
-- `architect` — design, structure, deduplication, event/IPC frameworks.
+- `arch-designer` — design, structure, deduplication, event/IPC frameworks.
 - `challenger` — attacks your proposal before it is built; use it to harden the
   decision.
 - `code-reviewer` — critical read of existing code or a diff.
@@ -92,7 +92,7 @@ facts and the critique your decision needs.
 
 1. **Pick by the question you are asking.** `explore` for how the code works,
    `researcher` for what is true outside it, `financial-researcher` for a market
-   question, `architect` for structure and boundaries, `challenger` to attack
+   question, `arch-designer` for structure and boundaries, `challenger` to attack
    your draft, `security-reviewer`/`code-reviewer` for a critical read; a
    firmware diff goes to `firmware-reviewer`.
 2. **The subagent does not see this conversation.** Put the exact question, the

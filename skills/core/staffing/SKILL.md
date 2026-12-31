@@ -16,7 +16,7 @@ org (user's agent company)
 ├── build department
 │   ├── build (primary)  head — execution
 │   ├── Software
-│   │   └── code-reviewer, firmware-reviewer, debugger, security-reviewer,
+│   │   └── arch-reviewer, code-reviewer, firmware-reviewer, debugger, security-reviewer,
 │   │       firmware-engineer, python-engineer, web-engineer, toolchain-engineer
 │   ├── Test
 │   │   └── tester, hil-tester
@@ -27,7 +27,7 @@ org (user's agent company)
 │   ├── Research
 │   │   └── researcher, financial-researcher
 │   └── Architecture
-│       └── architect, challenger
+│       └── arch-designer, challenger
 ├── Design department
 │   ├── design  (primary)  head — design docs, writes docs/ only
 │   └── Design
@@ -45,7 +45,7 @@ whose matrix grants that pool.
 
 The pools are Research, Software, Critique, AI, Test, Hardware, and Design.
 `build` draws all pools; `plan` draws Research and Critique in full, Software
-and Hardware in analysis mode only, and only `architect` from Design; `design`
+and Hardware in analysis mode only, and only `arch-designer` from Design; `design`
 draws Design and Critique in full, Research in full, and Software and Hardware
 in analysis mode only; `ai` draws Research and AI. `hardware-engineer` is the
 Hardware pool, and it is analysis-class: it reads and reviews hardware and

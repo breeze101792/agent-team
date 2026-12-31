@@ -9,6 +9,7 @@ org (user's agent company)
 ├── build department
 │   ├── build (primary)  head — execution: decompose, dispatch, collate
 │   ├── Software
+│   │   ├── arch-reviewer      (subagent) read-only architecture review, as-built code
 │   │   ├── code-reviewer      (subagent) read-only diff review, non-firmware
 │   │   ├── debugger           (subagent) root-cause diagnosis only, no fix
 │   │   ├── firmware-engineer  (subagent) C, C++, and Rust on embedded targets
@@ -33,7 +34,7 @@ org (user's agent company)
 │   ├── design (primary)  head — design docs & mockups: writes docs/ only
 │   ├── Design
 │   │   ├── product-designer   (subagent) product & functional design
-│   │   ├── architect          (subagent) system design and architecture review
+│   │   ├── arch-designer      (subagent) system design and architecture review
 │   │   └── ui-designer        (subagent) visual design specs & mockups
 └── AI department
     ├── ai                     (primary)  head — tooling and hiring: discusses, decides, dispatches
@@ -72,11 +73,11 @@ Pool membership:
 | Pool | Agents |
 | --- | --- |
 | Research | `researcher`, `financial-researcher` |
-| Software | `code-reviewer`, `debugger`, `firmware-engineer`, `firmware-reviewer`, `python-engineer`, `security-reviewer`, `web-engineer`, `toolchain-engineer` |
+| Software | `arch-reviewer`, `code-reviewer`, `debugger`, `firmware-engineer`, `firmware-reviewer`, `python-engineer`, `security-reviewer`, `web-engineer`, `toolchain-engineer` |
 | Critique | `challenger` |
 | AI | `harness-engineer`, `recruiter` |
 | Test | `tester`, `hil-tester` |
-| Design | `product-designer`, `architect`, `ui-designer` |
+| Design | `product-designer`, `arch-designer`, `ui-designer` |
 | Hardware | `hardware-engineer` |
 
 | Primary | Research | Software | Critique | AI | Test | Hardware | Design |
@@ -90,11 +91,11 @@ Legend:
 
 - **full** — may dispatch any agent in the pool.
 - **analysis** — may dispatch only the pool's analysis agents (no source
-  writing): Software = `code-reviewer`, `firmware-reviewer`, `security-reviewer`; Design =
-  `product-designer`, `architect`, `ui-designer`; Hardware = `hardware-engineer`.
-- **arch** — may dispatch only `architect` from that pool. `plan` uses it to
+  writing): Software = `arch-reviewer`, `code-reviewer`, `firmware-reviewer`, `security-reviewer`; Design =
+  `product-designer`, `arch-designer`, `ui-designer`; Hardware = `hardware-engineer`.
+- **arch** — may dispatch only `arch-designer` from that pool. `plan` uses it to
   weigh structure without commissioning the design; the opencode config already
-  matches (`architect` is allowed, `product-designer` and `ui-designer` denied).
+  matches (`arch-designer` is allowed, `product-designer` and `ui-designer` denied).
 - **harness** — may dispatch only `harness-engineer` from the AI pool. `build`
   uses it to fix the agent tools from inside a build task; hiring stays with
   `ai`, so `recruiter` remains denied.
@@ -138,7 +139,7 @@ suits each profile.
 | Agent | Mode | Model | What it does | Use when |
 | --- | --- | --- | --- | --- |
 | `build` | primary | `inherit` | The build department head and the default agent. Restates the goal, decomposes it, dispatches each part to the specialist who owns it, collates the results, and verifies. Keeps full tools, so it also does small single-domain work directly. | Anything that needs work done. |
-| `plan` | primary | `inherit` | Head of the Plan department. Read-only strategy: consults `explore`, `researcher`, `architect`, `challenger`, `code-reviewer`, `firmware-reviewer`, `security-reviewer`, and `hardware-engineer`, weighs the options, and settles the decision. Writes no files and never implements; it hands the design work to `design` when the change crosses a boundary, and execution to `build`. | The shape of a change should be decided before any code is written. |
+| `plan` | primary | `inherit` | Head of the Plan department. Read-only strategy: consults `explore`, `researcher`, `arch-designer`, `challenger`, `arch-reviewer`, `code-reviewer`, `firmware-reviewer`, `security-reviewer`, and `hardware-engineer`, weighs the options, and settles the decision. Writes no files and never implements; it hands the design work to `design` when the change crosses a boundary, and execution to `build`. | The shape of a change should be decided before any code is written. |
 | `design` | primary | `inherit` | Head of the Design department. Turns an agreed decision into a build-ready design under `docs/` — product definition, software architecture, flows, front-end and back-end design, UI specs, and the reference mockup. Writes `docs/**` only, never source. Hands the `docs/` set to `build`. | A decision is settled and the change crosses a boundary, so the design must be written before implementation. |
 
 `plan` leads Research and Critique; `design` leads Design; `build` leads
@@ -150,6 +151,7 @@ are listed below.
 
 | Agent | Mode | Model | What it does | Use when |
 | --- | --- | --- | --- | --- |
+| `arch-reviewer` | subagent | `inherit` | Reviews as-built code for architecture — structure, boundaries, module reuse, duplicate logic, event and IPC design, and update and fault-handling mechanisms — and reports ranked findings with file:line citations. Read-only. | As-built code needs an architecture review before it lands, or a change alters system structure, boundaries, or shared mechanisms. |
 | `code-reviewer` | subagent | `fast` | Reviews code changes — diffs, staged changes, commits, and local branches — and reports ranked findings with file:line citations. Read-only. | A change needs review before it lands, or a commit or PR needs a sanity check. |
 | `debugger` | subagent | `deep` | Reproduces hard bugs, traces the code path, and proves the root cause with evidence. Diagnoses only — it names the failing file and line and the suggested fix, but never edits; the owning engineer applies the change. Also diagnoses timing, power, and memory budget regressions that resist explanation. | A bug resists quick fixes, errors or crashes have no obvious cause, a stack trace needs tracing to source, or a budget regression has no obvious cause. |
 | `firmware-engineer` | subagent | `inherit` | Writes bare-metal and RTOS firmware in C, C++, and Rust — drivers, ISRs, DMA, memory-mapped IO, power states, and the bootloader/update path. Follows kernel, Zephyr, or Rust embedded conventions. | Implementing or modifying firmware on microcontrollers, SoCs, and real-time targets. |
@@ -182,8 +184,8 @@ It writes `docs/hardware/` and never implements.
 
 | Agent | Mode | Model | What it does | Use when |
 | --- | --- | --- | --- | --- |
-| `product-designer` | subagent | `fast` | Defines what a product should do and why — user goals, feature scope, functional flows, edge cases, and testable acceptance criteria — as handoff-ready specs for `architect`, `ui-designer`, and the engineers. For a fielded device, also pins the maintenance window, update mechanism, and end-of-life/disposal policy. Domain-agnostic: embedded, Python, and web alike. | Starting a new project or feature, before any technical or visual design. |
-| `architect` | subagent | `deep` | Principal software architect. Designs and reviews system architecture, hunts duplicate code, designs event/IPC frameworks, and recommends structure that prevents bugs. Also designs the cross-cutting mechanisms — the update strategy (image layout, rollback, signing-key lifecycle) and fault handling (watchdog policy, crash capture, log discipline). Writes to `docs/architecture/`, `docs/contracts/`, and `docs/reference/`. Rejects overengineering. | Planning a new system or major refactor, reviewing an architecture, deduplicating shared logic, designing an event bus or IPC layer, or designing update and fault-handling strategy. |
+| `product-designer` | subagent | `fast` | Defines what a product should do and why — user goals, feature scope, functional flows, edge cases, and testable acceptance criteria — as handoff-ready specs for `arch-designer`, `ui-designer`, and the engineers. For a fielded device, also pins the maintenance window, update mechanism, and end-of-life/disposal policy. Domain-agnostic: embedded, Python, and web alike. | Starting a new project or feature, before any technical or visual design. |
+| `arch-designer` | subagent | `deep` | Principal software architect. Designs and reviews system architecture, hunts duplicate code, designs event/IPC frameworks, and recommends structure that prevents bugs. Also designs the cross-cutting mechanisms — the update strategy (image layout, rollback, signing-key lifecycle) and fault handling (watchdog policy, crash capture, log discipline). Writes to `docs/architecture/`, `docs/contracts/`, and `docs/reference/`. Rejects overengineering. | Planning a new system or major refactor, reviewing an architecture, deduplicating shared logic, designing an event bus or IPC layer, or designing update and fault-handling strategy. |
 | `ui-designer` | subagent | `vision` | Designs tasteful, modern, accessible interfaces and writes handoff-ready design docs plus a reference HTML/CSS mockup under `docs/ui/` for `web-engineer` to implement. Design only — it never edits source. | A web interface needs design tokens, layout, and component specs before implementation. |
 
 ### Research — Plan department
@@ -240,8 +242,9 @@ listed for a tool inherits the session default.
 | `recruiter` | allow | allow | Writes agent files |
 | `researcher` | docs/**, README.md, AGENTS.md, CLAUDE.md allow; `*` deny | — | Writes research reports only, not source |
 | `financial-researcher` | docs/**, README.md, AGENTS.md, CLAUDE.md allow; `*` deny | — | Read-only on source by design; writes financial research reports and models under `docs/research/`, not source |
-| `architect` | `WORKFLOW.md`, `WORKLOG.md`, docs/**, README.md, AGENTS.md, CLAUDE.md allow; `*` deny | — | Writes the architecture blueprint and design docs only, not source |
+| `arch-designer` | `WORKFLOW.md`, `WORKLOG.md`, docs/**, README.md, AGENTS.md, CLAUDE.md allow; `*` deny | — | Writes the architecture blueprint and design docs only, not source |
 | `challenger` | deny | — | Read-only by design; attacks proposals, never edits |
+| `arch-reviewer` | deny | — | Read-only by design; reviews as-built code for architecture, never edits |
 | `code-reviewer` | deny | — | Read-only by design; hands firmware diffs to `firmware-reviewer` |
 | `firmware-reviewer` | deny | — | Read-only by design; replaces `code-reviewer` on firmware diffs |
 | `debugger` | deny | allow | Diagnoses only; proves the root cause, never edits |
@@ -269,15 +272,15 @@ change crosses a boundary, with `design` owning tree coherence and
 | Folder | Owner |
 | --- | --- |
 | `requirements/` (required) | `product-designer` |
-| `architecture/` (required) | `architect` |
-| `contracts/` (required) | `architect` |
+| `architecture/` (required) | `arch-designer` |
+| `contracts/` (required) | `arch-designer` |
 | `testing/` (required) | `tester` |
 | `operations/` (required) | `toolchain-engineer` |
 | `ui/` (optional) | `ui-designer` |
 | `research/` (optional) | `researcher`, `financial-researcher` |
 | `hardware/` (optional) | `hardware-engineer` |
-| `reference/` (optional) | `architect` |
-| `security/` (optional) | `architect` writes; `security-reviewer` reviews |
+| `reference/` (optional) | `arch-designer` |
+| `security/` (optional) | `arch-designer` writes; `security-reviewer` reviews |
 
 An optional folder is created only when its trigger fires, never scaffolded
 empty. Ownership is advisory in Claude Code and Codex, where paths cannot be
