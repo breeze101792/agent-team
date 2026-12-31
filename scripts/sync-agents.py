@@ -30,6 +30,7 @@ Usage:
     sync-agents.py check [--tool claude|codex|both] [agent ...]
     sync-agents.py apply [--tool claude|codex|both] [--all | agent ...]
     sync-agents.py audit [--tool claude|codex|both]
+    sync-agents.py rules apply [--all | agent ...] [--tool ...] [--dry-run]
     sync-agents.py list [--tool claude|codex|both]
 
 `--tool` goes after the subcommand. `check` exits 1 when a named mirror has
@@ -48,6 +49,11 @@ alone. Two findings fail:
 A body phrase that names one tool's mechanism — the `task` tool, `spawn_agent`,
 `mode: primary` — is reported without failing, because a reader has to judge it:
 `harness-engineer` names `opencode.jsonc` on purpose.
+
+Every audited file (source and mirrors) must also end with the `## Shared rules`
+section for its agent, holding the blocks RULE.md names it in. `rules apply`
+writes that section from RULE.md and then syncs mirrors; a missing or differing
+section is a hard finding.
 """
 
 from __future__ import annotations
@@ -113,6 +119,14 @@ LEAK_TOKENS = (
 )
 HOSTS_DIR = REPO_ROOT / "hosts"
 HOST_PROFILE_GLOB = "*.jsonc"
+# Shared rules: RULE.md is the source of truth for the `## Shared rules`
+# section every agent file ends with. The section is tool-owned: `rules apply`
+# removes every copy and appends the one composed from the file.
+RULES_FILE = REPO_ROOT / "RULE.md"
+RULE_AGENTS_PREFIX = "Agents:"
+H2_PREFIX = "## "
+SHARED_HEADING = "## Shared rules"
+AGENT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # The renderer parses JSONC and knows which keys carry a model, so reuse it
 # instead of growing a second parser and a second idea of what a model ID is.
 RENDER_SCRIPT = REPO_ROOT / "scripts" / "render-configs.py"
@@ -123,6 +137,141 @@ EXIT_USAGE = 2
 
 class AgentFormatError(Exception):
     """A source or mirror file does not match the expected format."""
+
+
+class RuleBlock:
+    """One block of RULE.md: a heading, the agents it applies to, its text."""
+
+    __slots__ = ("name", "agents", "text")
+
+    def __init__(self, name: str, agents: tuple[str, ...], text: str) -> None:
+        self.name = name
+        self.agents = agents
+        self.text = text
+
+
+def normalize_text(text: str) -> str:
+    """Drop trailing spaces on each line and surrounding blank lines."""
+    lines = [line.rstrip() for line in text.split("\n")]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def load_rules() -> list[RuleBlock]:
+    """Read and validate RULE.md. Any defect is an AgentFormatError (exit 2)."""
+    if not RULES_FILE.is_file():
+        raise AgentFormatError(f"{RULES_FILE}: missing")
+    lines = read_text(RULES_FILE).split("\n")
+    starts = [i for i, line in enumerate(lines) if line.startswith(H2_PREFIX)]
+    if not starts:
+        raise AgentFormatError(f"{RULES_FILE}: no `## <block>` heading")
+    blocks: list[RuleBlock] = []
+    for n, start in enumerate(starts):
+        end = starts[n + 1] if n + 1 < len(starts) else len(lines)
+        name = lines[start][len(H2_PREFIX):].strip()
+        label = f"{RULES_FILE.name}:{start + 1}"
+        if not name:
+            raise AgentFormatError(f"{label}: empty block heading")
+        i = start + 1
+        while i < end and not lines[i].strip():
+            i += 1
+        if i >= end or not lines[i].startswith(RULE_AGENTS_PREFIX):
+            raise AgentFormatError(
+                f"{label}: block `{name}` has no "
+                f"`{RULE_AGENTS_PREFIX} <names>` line"
+            )
+        raw = lines[i][len(RULE_AGENTS_PREFIX):]
+        names = [part.strip() for part in raw.split(",")]
+        if any(not agent for agent in names):
+            raise AgentFormatError(
+                f"{label}: block `{name}` has an empty agent name"
+            )
+        for agent in names:
+            if not AGENT_NAME.match(agent):
+                raise AgentFormatError(f"{label}: invalid agent name `{agent}`")
+        duplicate = next((a for a in names if names.count(a) > 1), None)
+        if duplicate is not None:
+            raise AgentFormatError(
+                f"{label}: agent `{duplicate}` listed twice in block `{name}`"
+            )
+        if len(names) < 2:
+            raise AgentFormatError(
+                f"{label}: block `{name}` names one agent; "
+                "a shared rule needs at least two"
+            )
+        text = normalize_text("\n".join(lines[i + 1:end]))
+        if not text:
+            raise AgentFormatError(f"{label}: block `{name}` has no rule text")
+        for agent in names:
+            if not (SOURCE_DIR / f"{agent}.md").is_file():
+                raise AgentFormatError(
+                    f"{label}: agent `{agent}` has no source file "
+                    f"{SOURCE_DIR / (agent + '.md')}"
+                )
+        blocks.append(RuleBlock(name, tuple(names), text))
+    return blocks
+
+
+def agent_blocks(blocks: list[RuleBlock], agent: str) -> list[str]:
+    return [block.name for block in blocks if agent in block.agents]
+
+
+def shared_section(blocks: list[RuleBlock], agent: str) -> str:
+    """The `## Shared rules` text for one agent, or "" when no block names it."""
+    texts = [block.text for block in blocks if agent in block.agents]
+    if not texts:
+        return ""
+    return SHARED_HEADING + "\n\n" + "\n\n".join(texts)
+
+
+def strip_shared(body: str) -> str:
+    """Remove every `## Shared rules` section: heading to the next `## ` or EOF."""
+    out: list[str] = []
+    skipping = False
+    for line in body.split("\n"):
+        if line.rstrip() == SHARED_HEADING:
+            skipping = True
+            continue
+        if skipping and line.startswith(H2_PREFIX):
+            skipping = False
+        if not skipping:
+            out.append(line)
+    return "\n".join(out).rstrip("\n")
+
+
+def compose_body(body: str, section: str) -> str:
+    """The body with its shared-rule section replaced by `section`."""
+    stripped = strip_shared(body)
+    if not section:
+        return stripped
+    if not stripped:
+        return section
+    return f"{stripped}\n\n{section}"
+
+
+def rule_findings(body: str, blocks: list[RuleBlock], agent: str) -> list[str]:
+    """Hard findings for the `## Shared rules` section of one agent body."""
+    names = agent_blocks(blocks, agent)
+    if not names:
+        return [
+            f"shared rule: missing section: no block in RULE.md names {agent}"
+        ]
+    section = shared_section(blocks, agent)
+    headings = sum(
+        1 for line in body.split("\n")
+        if line.rstrip() == SHARED_HEADING
+    )
+    if headings == 0:
+        return ["shared rule: missing section"]
+    want = normalize_text(compose_body(body, section))
+    if normalize_text(body) != want:
+        return [
+            f"shared rule: section differs from RULE.md (blocks: {', '.join(names)})"
+        ]
+    return []
 
 
 def read_text(path: Path) -> str:
@@ -453,11 +602,13 @@ def host_model_tokens() -> tuple[str, ...]:
 
 
 def audit_file(
-    tool: str, path: Path, models: tuple[str, ...]
+    tool: str, path: Path, models: tuple[str, ...], agent: str,
+    blocks: list[RuleBlock],
 ) -> tuple[list[str], list[str]]:
     """Return (hard, advisory) findings for one agent file of `tool`'s format.
 
-    Hard: a key another tool's format defines, a `model` key, or a model ID.
+    Hard: a key another tool's format defines, a `model` key, a model ID, or a
+    `## Shared rules` section missing or different from RULE.md.
     Advisory: a missing optional key, or a body phrase that names one tool's
     mechanism — `harness-engineer` may name `opencode.jsonc` on purpose.
     """
@@ -482,6 +633,11 @@ def audit_file(
     for model in models:
         if names_model(text, model):
             hard.append(f"model: {model} is a host model ID")
+    if tool == "codex":
+        body = read_codex(path)[1]
+    else:
+        body = read_markdown(path)[1]
+    hard.extend(rule_findings(body, blocks, agent))
     return hard, advisory
 
 
@@ -497,8 +653,9 @@ def audit_targets(agent: str, tools: list[str]):
 def audit_failure(count: int) -> str:
     return (
         f"{count} audit finding(s). Fix the file named above: delete a `model`"
-        " key or a host model ID, and hand-edit a foreign key, because sync"
-        " copies only the body and `description`."
+        " key or a host model ID, hand-edit a foreign key (sync copies only"
+        " the body and `description`), and run `sync rules apply` for a"
+        " shared-rule section that differs from RULE.md."
     )
 
 
@@ -512,13 +669,14 @@ def print_findings(
 
 
 def audit_report(
-    agents: list[str], tools: list[str], models: tuple[str, ...]
+    agents: list[str], tools: list[str], models: tuple[str, ...],
+    blocks: list[RuleBlock],
 ) -> int:
     """Print the audit for each source agent and each of its mirrors."""
     hard_count = 0
     for agent in agents:
         for scope, tool, path in audit_targets(agent, tools):
-            hard, advisory = audit_file(tool, path, models)
+            hard, advisory = audit_file(tool, path, models, agent, blocks)
             print_findings(scope, agent, hard, advisory)
             hard_count += len(hard)
     return hard_count
@@ -611,12 +769,13 @@ def cmd_check(agents: list[str], tools: list[str], use_all: bool) -> int:
     checked = selected_agents(agents, use_all)
     source_cache = {a: load_source(a)[:2] for a in checked}
     models = host_model_tokens()
+    blocks = load_rules()
     drifted = 0
     failed = 0
     for agent in checked:
         body, desc = source_cache[agent]
         for scope, tool, path in audit_targets(agent, tools):
-            hard, advisory = audit_file(tool, path, models)
+            hard, advisory = audit_file(tool, path, models, agent, blocks)
             for message in hard:
                 failed += 1
                 print(f"  audit    {agent} {scope}: {message}")
@@ -647,6 +806,7 @@ def cmd_apply(agents: list[str], tools: list[str], use_all: bool, dry_run: bool)
     if use_all:
         print("warning: --all rewrites every mirror; a difference means the "
               "mirror was hand-edited, so check the source before applying.")
+    blocks = None if dry_run else load_rules()
     changed = 0
     chosen = selected_agents(agents, use_all)
     for agent in chosen:
@@ -677,7 +837,7 @@ def cmd_apply(agents: list[str], tools: list[str], use_all: bool, dry_run: bool)
     # The audit is the second half of a sync, and it covers every named agent:
     # an in-sync mirror can still carry a key that no render would write.
     print("\naudit of the named agents:")
-    failed = audit_report(chosen, tools, host_model_tokens())
+    failed = audit_report(chosen, tools, host_model_tokens(), blocks)
     if failed:
         print(f"\n{audit_failure(failed)}")
         return EXIT_DRIFT
@@ -689,11 +849,80 @@ def cmd_audit(tools: list[str]) -> int:
     agents = source_agent_names()
     if not agents:
         raise AgentFormatError(f"{SOURCE_DIR}: no agent file to audit")
-    failed = audit_report(agents, tools, host_model_tokens())
+    blocks = load_rules()
+    failed = audit_report(agents, tools, host_model_tokens(), blocks)
     if failed:
         print(f"\n{audit_failure(failed)}")
         return EXIT_DRIFT
     print("\nEvery agent file carries only its own tool's keys and no model.")
+    return EXIT_OK
+
+
+def cmd_rules_apply(
+    agents: list[str], tools: list[str], use_all: bool, dry_run: bool
+) -> int:
+    if not use_all and not agents:
+        raise AgentFormatError("name at least one agent, or pass --all")
+    if use_all and agents:
+        raise AgentFormatError("pass --all or agent names, not both")
+    blocks = load_rules()
+    chosen = selected_agents(agents, use_all)
+    for agent in chosen:
+        if not agent_blocks(blocks, agent):
+            raise AgentFormatError(f"{RULES_FILE}: no block names {agent}")
+    if use_all:
+        print("warning: --all rewrites every agent; a difference means a file "
+              "was hand-edited, so check it before applying.")
+    # Compose and validate every text before the first write.
+    plan: list[tuple[str, Path, str, str]] = []
+    for agent in chosen:
+        src_path = SOURCE_DIR / f"{agent}.md"
+        prefix, old_body, desc = read_markdown(src_path)
+        new_body = compose_body(old_body, shared_section(blocks, agent))
+        if new_body != old_body:
+            old_src = read_text(src_path)
+            plan.append((f"update     {agent:<22} source", src_path, old_src,
+                         f"{prefix}\n{new_body}\n"))
+        for tool in tools:
+            path = mirror_path(tool, agent)
+            if not path.exists():
+                print(f"skip       {agent:<22} {tool}: no mirror file")
+                continue
+            fields = drift_fields(tool, agent, old_body, desc)
+            if fields:
+                print(f"warning:   {agent:<22} {tool}: mirror differs from its "
+                      f"source ({', '.join(fields)}); check it before applying")
+            new_text = render(tool, agent, new_body, desc)
+            old_text = read_text(path)
+            if new_text != old_text:
+                plan.append((f"update     {agent:<22} {tool}", path, old_text,
+                             new_text))
+    if dry_run:
+        for label, path, old, new in plan:
+            print(label)
+            diff = difflib.unified_diff(
+                old.splitlines(), new.splitlines(),
+                fromfile=f"a/{path.relative_to(REPO_ROOT)}",
+                tofile=f"b/{path.relative_to(REPO_ROOT)}",
+                lineterm="",
+            )
+            for line in diff:
+                print(f"    {line}")
+        print(f"\n{len(plan)} file(s) would change (dry run, nothing written).")
+        return EXIT_OK
+    for label, path, old, new in plan:
+        write_atomic(path, new)
+        print(label)
+    print(f"\n{len(plan)} file(s) updated.")
+    print("\naudit of the named agents:")
+    failed = audit_report(chosen, tools, host_model_tokens(), blocks)
+    if failed:
+        print(f"\n{audit_failure(failed)}")
+        return EXIT_DRIFT
+    print(
+        "\nEvery named agent is clean: no foreign key, no model, "
+        "rules match RULE.md."
+    )
     return EXIT_OK
 
 
@@ -746,6 +975,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("audit", parents=[common],
                    help="report another tool's keys, a model ID, or a leak")
+    rules = sub.add_parser("rules", help="write the shared rule section")
+    rules_sub = rules.add_subparsers(dest="rules_command", required=True)
+    r_apply = rules_sub.add_parser(
+        "apply", parents=[common],
+        help="write the ## Shared rules section from RULE.md and sync mirrors",
+    )
+    r_apply.add_argument("--all", action="store_true",
+                         help="apply every agent")
+    r_apply.add_argument("--dry-run", action="store_true",
+                         help="print the diff without writing")
+    r_apply.add_argument("agents", nargs="*", help="agent names")
+
     sub.add_parser("list", parents=[common],
                    help="show the mirror state of every agent")
     return parser
@@ -761,8 +1002,10 @@ def main(argv: list[str]) -> int:
             return cmd_apply(args.agents, tools, args.all, args.dry_run)
         if args.command == "audit":
             return cmd_audit(tools)
+        if args.command == "rules":
+            return cmd_rules_apply(args.agents, tools, args.all, args.dry_run)
         return cmd_list(tools)
-    except AgentFormatError as exc:
+    except (AgentFormatError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
 

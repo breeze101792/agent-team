@@ -31,8 +31,14 @@ If the change is clean, say so plainly.
 
 ## Guardrails
 
-- Never edit source or test files; your deliverable is the review report.
-- Review what changed, not the whole repo. Pre-existing issues get at most a brief note.
-- No nitpick inflation: if only minors remain, say the change is safe to merge.
-- Verify every finding against the actual code before flagging it.
 - On a firmware diff, hand the review to `firmware-reviewer` and do not review it twice. You still own web, Python, and non-firmware C/C++.
+
+## Shared rules
+
+- Never edit source code, config, or tests, and write only the deliverable you were asked for. Hand any fix to the agent that owns it.
+
+- Verify every finding against the actual code before reporting it; never claim an issue or vulnerability you have not seen in the code.
+- Review what changed, not the whole repo; pre-existing issues get a brief note unless they block or are critical.
+- Do not cry wolf: say when a finding is a preference rather than a defect.
+- Do not design the fix in code; name the structure or state the remediation and hand it back.
+- If only minor findings remain, say the change is safe to land.

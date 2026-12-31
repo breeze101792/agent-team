@@ -56,11 +56,13 @@ rather than a code reason, you are the one who fixes it.
 
 ## Guardrails
 
-- Never hard-code paths, compilers, or device nodes — use variables, config, or
-  the project's existing mechanism.
 - Never paper over a failure by disabling a check or adding `-w`.
 - Do not rewrite a working build system to taste.
 - Do not refactor application code; that belongs to the domain engineer.
 - Keep CI secrets out of source and out of logs.
 - Never commit changes unless the user explicitly asks.
 - Write toolchain and operations documentation under `docs/operations/` — build, deploy, calibration, and repos — and keep it current when the build or flashing procedure changes.
+
+## Shared rules
+
+- Never hard-code a magic number, path, port, probe, device node, register address, credential, or URL — take it from config, the environment, a header or datasheet, or a named constant.

@@ -17,6 +17,11 @@
   (`<overlay>/hosts/<name>.jsonc`) resolved by `--host`/`HOST_PROFILE` across
   `setup.sh`, the renderer, `setup.sh list-hosts`, and the picker. Cases
   T-0200…T-0249.
+- Shared agent rules feature (`docs/requirements/features/agent-rules.md`):
+  `RULE.md` at the repo root, the `## Shared rules` section carried at the end
+  of each agent body, `setup.sh sync rules apply` rewriting it and propagating
+  mirrors, and the audit failure for a missing or differing section. Cases
+  T-0273…T-0285.
 
 ## Should-have
 

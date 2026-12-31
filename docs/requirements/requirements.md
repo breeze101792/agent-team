@@ -109,3 +109,17 @@ ADR-0009.
 | REQ-HOV-009 | Every checked-in profile renders byte-identical to the previous renderer and `render --check` exits 0 against a target it installed; a profile with no `codex` section still gets the no-host note at the marker. A host profile with a non-empty `codex` section that emits nothing new drops the marker line and writes no note. | T-0267, T-0268 |
 | REQ-HOV-010 | The codex marker placement check runs whenever the emitted block contains any `[table]` header, and rejects a marker followed by a bare key. | T-0270 |
 | REQ-HOV-011 | `${NAME}` expands in every string of every section, including keys new to this feature; an unset or empty variable exits 2 naming the profile, the key path, and the variable. | T-0271 |
+
+## Shared agent rules (`RULE.md`)
+
+Spec: [features/agent-rules.md](features/agent-rules.md). Contract: IF-0003a in
+[../contracts/cli.md](../contracts/cli.md). Decision: ADR-0010.
+
+| ID | Requirement | Verified by |
+| --- | --- | --- |
+| REQ-RULE-001 | `RULE.md` at the repo root is parsed per IF-0003a; a missing file, a block without an `Agents:` line, an empty block text, an invalid name, a name twice in one block, or a one-agent block exits 2 naming `RULE.md:<line>` (or the block) and the reason, writing nothing; the validation is identical for every command that reads the file. | T-0277, T-0278 |
+| REQ-RULE-002 | Every agent name in `RULE.md` has an `opencode/agents/<name>.md` file and every source agent is named in at least one block; a name with no file exits 2 naming it, and a source agent in no block is a hard audit finding (exit 1 from `audit`) and exit 2 from `rules apply`. | T-0276, T-0277 |
+| REQ-RULE-003 | An agent's section is the final part of its body: `## Shared rules`, one blank line, then the text of each block naming it in `RULE.md` order separated by one blank line, to end of file; comparison ignores trailing spaces per line and surrounding blank lines; the heading appears once; the rest of the body, the frontmatter, and `description` are unchanged. | T-0273, T-0279, T-0283 |
+| REQ-RULE-004 | `sync-agents.py rules apply [--all \| agent ...] [--tool …] [--dry-run]` composes and validates every new source and mirror text before the first write, rewrites each named source body's section from `RULE.md`, writes only when the text changed, propagates body and description to that agent's mirrors by the `sync apply` path, and runs the post-apply audit; exit 0 clean, 1 on a post-apply hard finding, 2 on no agent or `--all`, an unknown agent, a malformed or missing `RULE.md`, a composition or format failure, or an IO error; `--dry-run` prints a unified diff per file that would change, writes nothing, and runs no audit. | T-0279, T-0280, T-0281, T-0282, T-0285 |
+| REQ-RULE-005 | The audit checks every audited file — source and mirrors — for the expected section: no heading is `shared rule: missing section`, any other body is `shared rule: section differs from RULE.md (blocks: <names>)`; both are hard findings naming the agent, exiting 1 from `audit`, `check`, and a post-apply audit; a malformed or missing `RULE.md` exits 2. | T-0273, T-0274, T-0275, T-0283 |
+| REQ-RULE-006 | `setup.sh sync rules apply …` passes through to `sync-agents.py`; `setup.sh --dry-run sync rules apply …` injects `--dry-run` when absent and `setup.sh sync --dry-run rules apply …` becomes `rules apply … --dry-run`. | T-0284 |

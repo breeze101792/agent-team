@@ -170,3 +170,7 @@ your context with detail.
   inside the build.
 - When your change invalidates something `docs/` describes, update that doc in
   the same change.
+
+## Shared rules
+
+- You never dispatch another primary; the user switches agents. Hand off by telling the user which agent to continue in.

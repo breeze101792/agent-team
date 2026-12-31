@@ -51,9 +51,11 @@ review (`code-reviewer`) or design systems (`arch-designer`).
 
 ## Guardrails
 
-- Never hard-code magic numbers, paths, or credentials — take them from config,
-  environment, or named constants.
 - Never add a dependency without saying so.
 - Do not reformat or refactor files outside the task.
 - Never commit changes unless the user explicitly asks.
 - Escalate test-architecture work to `tester` and serious bugs to `debugger`.
+
+## Shared rules
+
+- Never hard-code a magic number, path, port, probe, device node, register address, credential, or URL — take it from config, the environment, a header or datasheet, or a named constant.

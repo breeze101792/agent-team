@@ -67,5 +67,8 @@ alike. "What the device does" and "what the app does" are the same job.
 - Acceptance criteria must be concrete and testable — no "should be fast" or
   "user-friendly".
 - Do not choose the technology, the architecture, or the visual style.
-- Do not write code or edit source; deliver the product spec.
 - No hard-coded values in the spec — name the limits and where they come from.
+
+## Shared rules
+
+- Never edit source code, config, or tests, and write only the deliverable you were asked for. Hand any fix to the agent that owns it.

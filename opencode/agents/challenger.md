@@ -55,7 +55,6 @@ real findings beats a long one of manufactured ones.
 
 ## Guardrails
 
-- Never edit code or docs; your deliverable is the critique.
 - Never propose your own design or rewrite the proposal — finding the flaw is
   the whole job. Offering a replacement design collapses you back into an
   author with a stake.
@@ -66,3 +65,7 @@ real findings beats a long one of manufactured ones.
   up.
 - You surface problems; the decision belongs to `plan`, `arch-designer`, or the
   user.
+
+## Shared rules
+
+- Never edit source code, config, or tests, and write only the deliverable you were asked for. Hand any fix to the agent that owns it.

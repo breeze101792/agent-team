@@ -182,10 +182,15 @@ Commands:
                       sync apply <agent> --dry-run  show the diff only
                       sync apply --all              every agent (review first)
                       sync audit                    audit every mirror and source
+                      sync rules apply --all        write the ## Shared rules
+                                                    section from RULE.md and
+                                                    sync the mirrors
+                      sync rules apply <agent> --dry-run  show the diff only
                       sync list                     per-agent mirror state
                     apply audits every named agent, and the audit is
-                    mandatory: a foreign frontmatter key, a \`model\` key, or a
-                    model ID a host profile names fails it (exit 1).
+                    mandatory: a foreign frontmatter key, a \`model\` key, a
+                    model ID a host profile names, or a ## Shared rules
+                    section missing or different from RULE.md fails it (exit 1).
                     --tool claude|codex|both must come after the action word,
                     e.g. \`sync apply <agent> --tool codex\`.
   all [TOOLS]       Run pull + link. The default when setup.sh is given no
@@ -1488,6 +1493,16 @@ cmd_sync() {
     done
     if ! $has_flag; then
       set -- apply --dry-run "${@:2}"
+    fi
+  fi
+  # `setup --dry-run sync rules apply ...` likewise.
+  if $DRY_RUN && [[ "$1" == "rules" && "${2:-}" == "apply" ]]; then
+    local has_rule_flag=false
+    for arg in "$@"; do
+      [[ "$arg" == "--dry-run" ]] && has_rule_flag=true
+    done
+    if ! $has_rule_flag; then
+      set -- rules apply --dry-run "${@:3}"
     fi
   fi
   python3 "$helper" "$@"

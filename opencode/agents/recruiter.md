@@ -50,3 +50,8 @@ valid fields, file locations, and the hire checklist, for all three tools.
 - Do not hire into places you can't write; report the blocked path.
 - Keep the user untouched: you report back to your dispatcher (or the main
   session), who relays the restart reminder.
+
+## Shared rules
+
+- Plain English only, in all output.
+- Do not edit the user's application source code; hand it to the domain engineer.

@@ -74,6 +74,12 @@
 | REQ-HOV-009 | T-0267, T-0268 | covered |
 | REQ-HOV-010 | T-0270 | covered |
 | REQ-HOV-011 | T-0271 | covered |
+| REQ-RULE-001 | T-0277, T-0278 | covered |
+| REQ-RULE-002 | T-0276, T-0277 | covered |
+| REQ-RULE-003 | T-0273, T-0279, T-0283 | covered |
+| REQ-RULE-004 | T-0279, T-0280, T-0281, T-0282, T-0285 | covered |
+| REQ-RULE-005 | T-0273, T-0274, T-0275, T-0283 | covered |
+| REQ-RULE-006 | T-0284 | covered |
 
 No requirement is unverified.
 
@@ -182,6 +188,14 @@ No requirement is unverified.
 | T-0270 | REQ-HOV-010 |
 | T-0271 | REQ-HOV-011 |
 | T-0049 | REQ-HOV-001 |
+| T-0273, T-0283 | REQ-RULE-003, REQ-RULE-005 |
+| T-0274, T-0275 | REQ-RULE-005 |
+| T-0276 | REQ-RULE-002 |
+| T-0277 | REQ-RULE-001, REQ-RULE-002 |
+| T-0278 | REQ-RULE-001 |
+| T-0279 | REQ-RULE-003, REQ-RULE-004 |
+| T-0280, T-0281, T-0282, T-0285 | REQ-RULE-004 |
+| T-0284 | REQ-RULE-006 |
 
 ## Contract → test
 
@@ -215,3 +229,4 @@ No requirement is unverified.
 | IF-0002b codex patch (rewrite, insert in table, new table, quoted key, expected-document check, unlocatable key) | T-0257–T-0264, T-0272 |
 | IF-0002b developer_instructions precedence, marker and no-host note, target mode, masking | T-0265–T-0270 |
 | IF-0002b `${NAME}` in new keys | T-0271 |
+| IF-0003a shared-rule section check and `rules apply` | T-0273–T-0285 |

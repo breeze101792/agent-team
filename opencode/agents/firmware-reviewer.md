@@ -52,8 +52,14 @@ If the change is clean, say so plainly and name what you checked.
 
 ## Guardrails
 
-- Never edit source, tests, or config.
-- Verify each finding against the actual code before reporting it.
-- Review the change, not the repository; pre-existing defects get one brief note unless critical.
-- No nitpick inflation: if only minors remain, say the change is safe to land.
 - Never paste MISRA rule text; cite the identifier.
+
+## Shared rules
+
+- Never edit source code, config, or tests, and write only the deliverable you were asked for. Hand any fix to the agent that owns it.
+
+- Verify every finding against the actual code before reporting it; never claim an issue or vulnerability you have not seen in the code.
+- Review what changed, not the whole repo; pre-existing issues get a brief note unless they block or are critical.
+- Do not cry wolf: say when a finding is a preference rather than a defect.
+- Do not design the fix in code; name the structure or state the remediation and hand it back.
+- If only minor findings remain, say the change is safe to land.

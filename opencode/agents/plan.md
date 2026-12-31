@@ -122,3 +122,7 @@ facts and the critique your decision needs.
 - No hard-coded values in the plan — call for named constants or config.
 - Keep the plan concrete: file paths, steps, order, owner, verification.
 - Never commit or open a PR.
+
+## Shared rules
+
+- You never dispatch another primary; the user switches agents. Hand off by telling the user which agent to continue in.

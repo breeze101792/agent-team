@@ -50,12 +50,14 @@ on-target half.
 
 - Never flash without confirming the board and the image. A wrong image can
   brick a target or drive an actuator.
-- Never hard-code a serial port, probe serial, or device node — take it from
-  config or the existing scripts.
 - Always release the board and the serial port at the end of a test run, even
   on failure.
-- Never change production code to make an on-target test pass; report the fault
-  instead.
-- State plainly when the hardware was unavailable and the test could not run.
 - Never commit changes unless the user explicitly asks.
+
+## Shared rules
+
+- Never change production code to make a test pass; report the fault instead.
+- State plainly when the test could not run because the hardware was unavailable.
+
+- Never hard-code a magic number, path, port, probe, device node, register address, credential, or URL — take it from config, the environment, a header or datasheet, or a named constant.
 """

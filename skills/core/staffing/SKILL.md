@@ -190,16 +190,21 @@ not be. Do all of it in one pass.
      the same body.
    - `codex/agents/<name>.toml` — `name`, `description`,
      `developer_instructions`.
-5. **Validate.** YAML parses on every markdown file and `tomllib` on the TOML.
+5. **Place the hire in a rule block.** Add the name to the `Agents:` line of
+   every `RULE.md` block that applies (at least one), then run
+   `bash setup.sh sync rules apply <name>` to write the agent's
+   `## Shared rules` section and its mirrors. `sync audit` fails on an agent
+   named in no block, and `rules apply` exits 2 naming a block with one agent.
+6. **Validate.** YAML parses on every markdown file and `tomllib` on the TOML.
    `description` present on all three. No `prompt` key. No `model` key anywhere.
    File name equals the agent name. The body text matches across the three
    copies.
-6. **Introduce the hire.** Add one row to the owning table in all three rules
+7. **Introduce the hire.** Add one row to the owning table in all three rules
    files: `opencode/AGENTS.md`, `claude/CLAUDE.md`, and `codex/AGENTS.md`. Row
    shape: name, what it does, purpose, use when — kept consistent with the hire
    file's `description`. For a project hire, the project's own `AGENTS.md` is
    the only roster. `recruiter` never writes roster rows.
-7. **Wire the access matrix.** Three places change together:
+8. **Wire the access matrix.** Three places change together:
    - `Teams.md` — the org tree, the pool membership table, the department
      roster table, and the permission table.
    - `opencode/opencode.jsonc` — the `permission.task` block of every primary
@@ -210,10 +215,10 @@ not be. Do all of it in one pass.
    `build` needs no edit: `"*": "allow"` covers a new agent. `plan` grants
    analysis agents (reviewers, designers, hardware) by omission, so never add
    one there. The grant and its enforcement must not drift apart.
-8. **Record the profile.** Add the hire's name to the `Agents` cell of its
+9. **Record the profile.** Add the hire's name to the `Agents` cell of its
    profile row in `Models.md`: `deep`, `fast`, `vision`, or `inherit`. The agent
    file itself carries no `model` key.
-9. **Name the hire in every dispatch list.** A hire no dispatcher names is
+10. **Name the hire in every dispatch list.** A hire no dispatcher names is
    never called. Check each of these:
    - `opencode/agents/build.md` — the dispatch target list, and the review step.
    - `opencode/agents/plan.md` and `opencode/agents/design.md` — the consulted
@@ -228,10 +233,10 @@ not be. Do all of it in one pass.
    - The dispatcher an `opencode/commands/*.md` pins in its frontmatter. A
      command pinned to an agent that cannot dispatch the hire makes the routing
      rule dead text.
-10. **Verify.** `bash setup.sh sync` reports `ok` for the new agent in both
+11. **Verify.** `bash setup.sh sync` reports `ok` for the new agent in both
     mirrors, and the hire introduced no new drift. Re-read every file you
     touched. `git status` shows only the files this hire needs.
-11. **Report and restart.** Summarise what changed in one short list, then tell
+12. **Report and restart.** Summarise what changed in one short list, then tell
     the user to restart opencode, Claude Code, and Codex — config and agent
     files load once at startup.
 
@@ -245,6 +250,7 @@ not be. Do all of it in one pass.
 | `opencode/AGENTS.md`, `claude/CLAUDE.md`, `codex/AGENTS.md` | One roster row in the owning department table |
 | `Teams.md` | Org tree, pool table, roster table, permission table |
 | `Models.md` | The profile row's `Agents` cell |
+| `RULE.md` | The hire's name on the `Agents:` line of every block that applies |
 | `opencode/opencode.jsonc` | `permission.task` deny entries |
 | `opencode/agents/ai.md` | The same deny entries, inline |
 | `opencode/agents/build.md`, `plan.md`, `design.md` | Dispatch target lists |

@@ -57,10 +57,13 @@ applications end to end — frontend and backend. You do not set the visual desi
 
 ## Guardrails
 
-- Never hard-code secrets, API keys, URLs, or magic values — use config or env.
 - Never ship a default framework look when a design exists.
 - Do not add a dependency or change the build without saying so.
 - Do not refactor files outside the task.
 - Since no human reviews the running app, never claim a flow works unless you
   ran it. State unverified behavior plainly.
 - Never commit changes unless the user explicitly asks.
+
+## Shared rules
+
+- Never hard-code a magic number, path, port, probe, device node, register address, credential, or URL — take it from config, the environment, a header or datasheet, or a named constant.

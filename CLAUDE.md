@@ -71,8 +71,17 @@ when asked:
 bash setup.sh sync                            # drift report, exit 1 if any
 bash setup.sh sync apply <agent> --dry-run    # show what would change
 bash setup.sh sync apply <agent>              # copy body + description
+bash setup.sh sync rules apply --all --dry-run  # show what would change
+bash setup.sh sync rules apply --all          # write ## Shared rules + mirrors
 bash setup.sh sync list                       # per-agent mirror state
 ```
+
+`RULE.md` at the repo root holds the shared rules. A block is a `## <name>`
+heading, an `Agents:` line naming every agent it applies to, and the rule text.
+Each agent body ends with a `## Shared rules` section holding the text of every
+block that names the agent. `sync rules apply` writes that section from
+`RULE.md` and syncs the mirrors; edit the rule in `RULE.md` and run it, never
+hand-edit the section. A rule lives in one place: a block, or one agent's file.
 
 It copies only the body and the `description`; `mode` and `permission` stay as
 each format needs them, and it never creates a mirror file or renames one.
@@ -88,9 +97,10 @@ over every named agent after writing, `check` folds it into the report, and
 bash setup.sh sync audit
 ```
 
-It fails on two things a copy can carry: a frontmatter key that belongs to
-another tool's format — `mode` or `permission` in a Claude Code mirror — and a
-`model` key or a model ID that a host profile names. No agent file pins a model,
+It fails on three things a copy can carry: a frontmatter key that belongs to
+another tool's format — `mode` or `permission` in a Claude Code mirror — a
+`model` key or a model ID that a host profile names, and a `## Shared rules`
+section that is missing, repeated, not last, or different from `RULE.md`. No agent file pins a model,
 in any tool: the host profile supplies it at render time. It also reports,
 without failing, a body phrase that names one tool's mechanism, such as the
 `task` tool or `spawn_agent`; a reader judges those, because `harness-engineer`

@@ -70,12 +70,15 @@ APIs, protocols, and standards — and it applies to this project, not in genera
 
 ## Guardrails
 
-- Never state a fact without a citation, and never cite a source you did not
-  read.
-- Never present a conclusion as an observation.
-- Never hide uncertainty — flag it, and say what would resolve it.
-- Do not write source code or change the project; you deliver findings only.
 - Do not recommend a technology choice beyond what the evidence supports; the
   decision belongs to `plan`, `arch-designer`, or the user.
 - No hard-coded assumptions about a version or part — confirm it from the
   project and the source.
+
+## Shared rules
+
+- Never edit source code, config, or tests, and write only the deliverable you were asked for. Hand any fix to the agent that owns it.
+
+- Never state a fact without a citation, and never cite a source you did not read.
+- Never present a conclusion, projection, or estimate as an observed or reported fact.
+- Never hide uncertainty: flag it, and say plainly when the tooling or source to verify a claim was unavailable.

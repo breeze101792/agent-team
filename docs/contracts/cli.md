@@ -25,15 +25,15 @@ Entry: `bash setup.sh [options] <command> [args]` (`setup.sh:126-249`).
 | `--check` together with `--dry-run` on `render` | `--check` wins: reports drift and exits 1, writes nothing (`setup.sh:423-425`) |
 | `-h`, `--help`, `help` | prints usage, exit 0 |
 | any unknown word | error, exit 1 (`setup.sh:1398`, `:1196`) |
-| anything after `sync` | passed to `sync-agents.py`, with two rewrites (`setup.sh:1272-1289`) |
+| anything after `sync` | passed to `sync-agents.py`, with two rewrites (`setup.sh:1482-1508`) |
 
-`sync` argument rewrites (`setup.sh:1272-1289`):
+`sync` argument rewrites (`setup.sh:1482-1508`):
 
 | Form | Rewritten to |
 | --- | --- |
 | `setup sync` (no arguments) | `check --all` |
-| `setup sync --dry-run apply …` | `apply … --dry-run` |
-| `setup --dry-run sync apply …` (no `--dry-run` already) | `apply --dry-run …` |
+| `setup sync --dry-run apply …` / `setup sync --dry-run rules apply …` | `apply … --dry-run` / `rules apply … --dry-run` |
+| `setup --dry-run sync apply …` / `setup --dry-run sync rules apply …` (no `--dry-run` already) | `apply --dry-run …` / `rules apply --dry-run …` |
 
 ### Host spec
 
@@ -202,26 +202,50 @@ source. Spec: `requirements/features/host-profile-overrides.md`.
 
 ## IF-0003 — `scripts/sync-agents.py`
 
-Entry: `sync-agents.py <check|apply|audit|list> [--tool claude|codex|both] …`
-(`scripts/sync-agents.py:710-754`). A missing or unknown subcommand — including
+Entry: `sync-agents.py <check|apply|audit|list|rules> [--tool claude|codex|both] …`
+(and `rules apply [--all | agent …] [--tool …] [--dry-run]`).
+(`scripts/sync-agents.py:956-1008`). A missing or unknown subcommand — including
 a bare `sync-agents.py` — is an argparse usage error, exit 2.
 
 | Action | Exit 0 | Exit 1 | Exit 2 | Writes | Source |
 | --- | --- | --- | --- | --- | --- |
-| `check [--all] [agent…]` | no drift, no audit failure | any drift or hard audit finding | unknown agent, bad tool name, unreadable source, unloadable host profile | nothing | `:593-625` |
-| `apply …` (no `--dry-run`) | applied and post-apply audit clean | post-apply audit failed | no agent named, unknown agent, bad tool | named mirrors; `check`-style audit report on every named agent | `:627-669` |
-| `apply … --dry-run` | diff printed; **no audit runs** | — | as above | nothing | `:652-660` |
-| `audit` | clean | any hard finding | no agents, no host profiles, profile error | nothing | `:671-681` |
-| `list` | always | — | — | nothing | `:683-700` |
+| `check [--all] [agent…]` | no drift, no audit failure | any drift or hard audit finding | unknown agent, bad tool name, unreadable source, unloadable host profile, malformed or missing `RULE.md` | nothing | `:768-800` |
+| `apply …` (no `--dry-run`) | applied and post-apply audit clean | post-apply audit failed | no agent named, unknown agent, bad tool, malformed or missing `RULE.md` | named mirrors; `check`-style audit report on every named agent | `:803-846` |
+| `apply … --dry-run` | diff printed; **no audit runs** | — | no agent named, unknown agent, bad tool (does not read `RULE.md`) | nothing | `:823-836` |
+| `audit` | clean | any hard finding | no agents, no host profiles, profile error, malformed or missing `RULE.md` | nothing | `:848-859` |
+| `list` | always | — | — | nothing | `:929-946` |
+| `rules apply …` (no `--dry-run`) | applied and post-apply audit clean | post-apply audit failed | no agent or `--all`, or both; unknown agent; malformed or missing `RULE.md`; a chosen agent named in no block; a composition or format failure; IO error | named source bodies and their existing mirrors; audit report on every named agent | `:849-912` |
+| `rules apply … --dry-run` | diff printed; **no audit runs** | — | no agent or `--all`, or both; unknown agent; malformed or missing `RULE.md`; a chosen agent named in no block; a composition or format failure | nothing | `:849-912` |
 
 | Rule | Source |
 | --- | --- |
-| `--tool` must follow the action word | `:717-735` |
-| hard findings: foreign frontmatter key (`MIRROR_KEYS`), a `model` key, a host-profile model ID as a whole token | `:81-104`, `:438-469` |
-| advisory findings (missing optional key, another tool's mechanism named) do not change the exit code; `audit` prints status `warn` (`:491`), `check` prints `review` (`:607`) | `:438-469`, `:488-494` |
-| an agent with no mirror file is reported `missing` by `list` and `no mirror` by `check`; the opencode-only primaries `build`, `design`, `plan` have no mirror | `:602-612`, `:693-699` |
-| the audit reads its model IDs through the renderer's host loader: every regular `repo/hosts/*.jsonc` file and, when `<overlay>/hosts/` exists, every regular overlay `*.jsonc` profile (overlay canonicalised by the renderer's rule, `CUSTOM_LLM_DIR` honoured, no new flag); each profile is loaded by its canonical absolute path so a same-name overlay copy is still read as itself; a profile that fails to load fails the audit, and no model ID in any loaded profile fails it | `:416-435`, IF-0005 |
-| frontmatter keys other than `description` are preserved by `apply` | `:510-540` |
+| `--tool` must follow the action word | `:956-993` |
+| hard findings: foreign frontmatter key (`MIRROR_KEYS`), a `model` key, a host-profile model ID as a whole token | `:87-105`, `:604-642` |
+| advisory findings (missing optional key, another tool's mechanism named) do not change the exit code; `audit` prints status `warn` (`:666`), `check` prints `review` (`:783`) | `:604-642`, `:662-668` |
+| an agent with no mirror file is reported `missing` by `list` and `no mirror` by `check`; the opencode-only primaries `build`, `design`, `plan` have no mirror | `:784-787`, `:929-946` |
+| the audit reads its model IDs through the renderer's host loader: every regular `repo/hosts/*.jsonc` file and, when `<overlay>/hosts/` exists, every regular overlay `*.jsonc` profile (overlay canonicalised by the renderer's rule, `CUSTOM_LLM_DIR` honoured, no new flag); each profile is loaded by its canonical absolute path so a same-name overlay copy is still read as itself; a profile that fails to load fails the audit, and no model ID in any loaded profile fails it | `:566-600`, IF-0005 |
+| frontmatter keys other than `description` are preserved by `apply` | `:322-345`, `:430-452` |
+| `rules apply` takes the same agent selection as `apply`: `--all` or one or more agent names; both or neither is exit 2; `--tool` selects the mirrors only, sources are always written | `:861-924` |
+| `rules apply` composes every new source and mirror text and validates it (including the codex TOML round-trip) before the first write; a composition or format failure exits 2 with every file untouched | `:861-924` |
+| `rules apply` strips every `## Shared rules` section from the source body, appends the section from `RULE.md` (IF-0003a), writes a file only when its text changed, then writes mirrors by the `apply` path, drift warning included | `:861-924` |
+| the audit's shared-rule check runs on every audited file — source and mirrors | `:640-642` |
+
+### IF-0003a — `RULE.md` and the `## Shared rules` section
+
+`RULE.md` at the repo root is the source of truth; design:
+`docs/requirements/features/agent-rules.md`.
+
+| Rule |
+| --- |
+| file format: optional text before the first `## ` heading, then one block per `## <name>` heading; the first non-blank line after it is `Agents: <name>[, <name>]*` with names matching `[a-z0-9][a-z0-9-]*`; the block text is every line after that line up to the next `## ` heading or EOF |
+| block text must be non-empty; comparison trims trailing spaces per line and leading/trailing blank lines |
+| parse failures exit 2 naming `RULE.md:<line>` and the reason, writing nothing, and are the same on every command that reads the file: missing file, block heading with no `Agents:` line, empty block text, invalid name, a name twice in one block, a block with one agent, a name with no `opencode/agents/<name>.md`; a source agent named in no block is instead an audit hard finding (`shared rule: missing section`) and exit 2 from `rules apply` when that agent is chosen |
+| a block is a set of agents, independent of the `Teams.md` pools; an agent may be named by several blocks |
+| an agent's section is the heading `## Shared rules`, one blank line, then the text of each block naming it in `RULE.md` order separated by one blank line, as the body's last part, to end of file; the heading appears once; the rest of the body, the frontmatter, and `description` are unchanged |
+| audit hard findings on every audited file (source and mirrors): `shared rule: missing section` when the heading is absent (or no block names the agent), `shared rule: section differs from RULE.md (blocks: <names>)` when it is present with other text, appears more than once, or is not last; heading comparison ignores trailing spaces; `audit`, `check`, and a post-apply audit all exit 1 on either |
+| `rules apply` removes every `## Shared rules` section (heading to the next `## ` heading or EOF) and appends the composed section; that heading is tool-owned |
+| `--dry-run` prints a unified diff per file that would change, writes nothing, and runs no audit |
+| `RULE.md` is read-only to every command; nothing writes it |
 
 ## IF-0005 — custom overlay (`CUSTOM_LLM_DIR`, default `<repo>/../custom_llm`)
 

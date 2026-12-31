@@ -212,6 +212,9 @@ bash setup.sh sync
 bash setup.sh sync apply <agent> --tool both
 bash setup.sh sync list
 
+# write each agent's ## Shared rules section from RULE.md and sync its mirrors
+bash setup.sh sync rules apply --all
+
 # the audit is the second half of a sync, not an optional extra
 bash setup.sh sync audit
 
@@ -244,10 +247,18 @@ host and group seed, which makes the wizard scriptable and testable without a
 terminal. The screens are specified in `docs/ui/screens.md`.
 
 `sync audit` is mandatory after every `apply` (`apply` audits every named agent
-for you). It fails on the two mistakes a copy can carry: a frontmatter key that
+for you). It fails on three mistakes a copy can carry: a frontmatter key that
 belongs to another tool's format — `mode` or `permission` in a Claude Code
-mirror — and a `model` key or a model ID. No agent file pins a model; the host
-profile supplies it.
+mirror — a `model` key or a model ID, and a `## Shared rules` section missing or
+different from `RULE.md`. No agent file pins a model; the host profile supplies
+it.
+
+`RULE.md` at the repo root holds the shared rules. Each block is a heading, an
+`Agents:` line naming every agent it applies to, and the rule text. Each agent
+body ends with a `## Shared rules` section holding the blocks that name it;
+`sync rules apply --all` writes that section from `RULE.md` and syncs the
+mirrors. Edit the rule in `RULE.md`, run `sync rules apply --all`, and restart
+the tools.
 
 `HOST_PROFILE=homelab` replaces `--host homelab` on every command. A render with
 no host over a machine that already has a host profile installed is refused
@@ -374,7 +385,9 @@ the shell that runs the tool. Review `git diff hosts/` before committing.
 The files installed into each tool are what agents read at runtime.
 
 1. Edit the roster in `Teams.md` if the change affects who is hired.
-2. Edit the file in the repo — for agents, start with `opencode/agents/*.md`.
+2. Edit the file in the repo — for agents, start with `opencode/agents/*.md`;
+   for a shared rule, edit `RULE.md` and run `bash setup.sh sync rules apply
+   --all` instead of hand-editing any `## Shared rules` section.
 3. Propagate the body and description to the mirrors:
    `bash setup.sh sync apply <agent> --tool both`. Add `--dry-run` first and
    read the diff; a body difference means someone edited a mirror by hand.

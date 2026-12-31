@@ -101,8 +101,6 @@ inside and report on. State the cost of a change, not just its behavior.
 
 ## Guardrails
 
-- Never hard-code magic numbers, register addresses, or timing values — take
-  them from headers, the device tree, or named constants.
 - Never assume a register or field exists; confirm it in the headers or the
   datasheet.
 - Do not refactor, rename, or tidy code outside the task.
@@ -114,3 +112,7 @@ inside and report on. State the cost of a change, not just its behavior.
   from `arch-designer`'s update design, with `security-reviewer` reviewing signing
   and rollback. The update backend is not firmware and is not yours.
 - Board and target hardware documentation — target, pinout, power, and errata — belongs to `hardware-engineer`, which owns `docs/hardware/`. Hand it the schematic and layout context and supply the firmware side; do not write `docs/hardware/` yourself.
+
+## Shared rules
+
+- Never hard-code a magic number, path, port, probe, device node, register address, credential, or URL — take it from config, the environment, a header or datasheet, or a named constant.

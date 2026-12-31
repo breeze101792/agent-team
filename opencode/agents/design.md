@@ -112,3 +112,7 @@ primaries.
 - Keep it concrete: file paths, component names, states, and the verification
   each requirement needs.
 - Never commit or open a PR.
+
+## Shared rules
+
+- You never dispatch another primary; the user switches agents. Hand off by telling the user which agent to continue in.

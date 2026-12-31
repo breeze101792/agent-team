@@ -42,6 +42,24 @@ def drift_markdown(sandbox: harness.Sandbox, path: str) -> None:
     sandbox.append_text(path, DRIFT_LINE)
 
 
+def drift_source(sandbox: harness.Sandbox, path: str) -> None:
+    """Insert a body line before the shared-rule section, keeping it last."""
+    text = sandbox.read_text(path)
+    anchor = "\n## Shared rules\n"
+    assert anchor in text, f"{path}: no shared-rule section"
+    sandbox.write_text(
+        path, text.replace(anchor, f"\n{CODEX_DRIFT_LINE}\n{anchor}", 1)
+    )
+
+
+def remove_shared_section(text: str) -> str:
+    """Drop the trailing `## Shared rules` section from an agent file."""
+    marker = "\n## Shared rules\n"
+    index = text.rfind(marker)
+    assert index != -1, "no shared-rule section"
+    return text[:index]
+
+
 def drift_codex(sandbox: harness.Sandbox, path: str) -> None:
     """Append a line inside the codex TOML body block."""
     text = sandbox.read_text(path)
@@ -263,7 +281,7 @@ class SyncCases(harness.SandboxTestCase):
             for line in sandbox.read_text(CODEX_MIRROR).splitlines()
             if line.startswith(CODEX_NAME_PREFIX)
         )
-        drift_markdown(sandbox, SOURCE)
+        drift_source(sandbox, SOURCE)
         result = sandbox.run(["sync", "apply", AGENT])
         self.assertExit(result, 0)
         claude_after = sandbox.read_text(CLAUDE_MIRROR)
@@ -332,4 +350,257 @@ class SyncCases(harness.SandboxTestCase):
         self.assertNotIn(
             "audit of the named agents", result.stdout, result.describe()
         )
+        sandbox.assert_unchanged(before)
+
+
+RULE = "repo/RULE.md"
+SHARED_HEADING = "## Shared rules"
+REVIEW_BLOCK = "## Review"
+SOFTWARE_AGENT = "code-reviewer"
+TEST_AGENT = "tester"
+EXTRA_AGENT = "extra"
+
+
+def append_to_block(sandbox: harness.Sandbox, block: str, line: str) -> None:
+    """Append one rule line to the end of a block's text in RULE.md."""
+    text = sandbox.read_text(RULE)
+    lines = text.split("\n")
+    starts = [i for i, l in enumerate(lines) if l.startswith("## ")]
+    index = next(i for i, l in enumerate(lines) if l == block)
+    end = next((s for s in starts if s > index), len(lines))
+    while end > index and not lines[end - 1].strip():
+        end -= 1
+    lines.insert(end, line)
+    sandbox.write_text(RULE, "\n".join(lines))
+
+
+def add_to_block_agents(sandbox: harness.Sandbox, block: str, name: str) -> None:
+    """Append an agent name to a block's `Agents:` line."""
+    text = sandbox.read_text(RULE)
+    lines = text.split("\n")
+    index = next(i for i, l in enumerate(lines) if l == block)
+    agents = next(i for i in range(index, len(lines)) if lines[i].startswith("Agents:"))
+    lines[agents] = f"{lines[agents]}, {name}"
+    sandbox.write_text(RULE, "\n".join(lines))
+
+
+class RulesCases(harness.SandboxTestCase):
+    def test_t0273_clean_tree_audits_clean(self) -> None:
+        """T-0273: the checked-in tree passes the shared-rule audit."""
+        result = self.sandbox().run(["sync", "audit"])
+        self.assertExit(result, 0)
+        self.assertNotIn("shared rule", result.stdout, result.describe())
+
+    def test_t0274_edited_section_fails_audit_and_check(self) -> None:
+        """T-0274: one changed character in a section is a hard finding."""
+        sandbox = self.sandbox()
+        path = f"{SOURCE_DIR}/{SOFTWARE_AGENT}.md"
+        text = sandbox.read_text(path).replace(
+            "Never edit source code", "Never edit the source code", 1
+        )
+        sandbox.write_text(path, text)
+        audited = sandbox.run(["sync", "audit"])
+        self.assertExit(audited, 1)
+        self.assertOnStdout("shared rule: section differs", audited)
+        self.assertOnStdout("blocks: Read-only, Review", audited)
+        checked = sandbox.run(["sync", "check", "--all"])
+        self.assertExit(checked, 1)
+
+    def test_t0275_missing_section_in_source_or_mirror(self) -> None:
+        """T-0275: a missing section is reported for the source and for a mirror."""
+        sandbox = self.sandbox()
+        sandbox.write_text(
+            f"{SOURCE_DIR}/{TEST_AGENT}.md",
+            remove_shared_section(sandbox.read_text(f"{SOURCE_DIR}/{TEST_AGENT}.md")),
+        )
+        result = sandbox.run(["sync", "audit"])
+        self.assertExit(result, 1)
+        self.assertOnStdout("shared rule: missing section", result)
+
+        mirror_guide = self.sandbox()
+        mirror = f"repo/claude/agents/{TEST_AGENT}.md"
+        mirror_guide.write_text(
+            mirror, remove_shared_section(mirror_guide.read_text(mirror))
+        )
+        result = mirror_guide.run(["sync", "audit"])
+        self.assertExit(result, 1)
+        self.assertOnStdout("shared rule: missing section", result)
+
+    def test_t0276_agent_with_no_block(self) -> None:
+        """T-0276: an agent named in no block is reported and blocks apply."""
+        sandbox = self.sandbox()
+        sandbox.write_text(
+            f"{SOURCE_DIR}/{EXTRA_AGENT}.md",
+            "---\ndescription: Extra agent for tests.\nmode: subagent\n---\n\n"
+            "You are extra.\n",
+        )
+        audited = sandbox.run(["sync", "audit"])
+        self.assertExit(audited, 1)
+        self.assertOnStdout("shared rule: missing section", audited)
+        self.assertOnStdout(EXTRA_AGENT, audited)
+        applied = sandbox.run(["sync", "rules", "apply", "--all"])
+        self.assertExit(applied, 2)
+        self.assertOnStderr(EXTRA_AGENT, applied)
+
+        add_to_block_agents(sandbox, "## Read-only", EXTRA_AGENT)
+        one = sandbox.run(["sync", "rules", "apply", EXTRA_AGENT])
+        self.assertExit(one, 0)
+        self.assertIn(SHARED_HEADING, sandbox.read_text(f"{SOURCE_DIR}/{EXTRA_AGENT}.md"))
+        full = sandbox.run(["sync", "rules", "apply", "--all"])
+        self.assertExit(full, 0)
+        self.assertExit(sandbox.run(["sync", "audit"]), 0)
+
+    def test_t0277_unknown_agent_name_in_rule_md(self) -> None:
+        """T-0277: a name with no source file exits 2 and writes nothing."""
+        sandbox = self.sandbox()
+        add_to_block_agents(sandbox, "## Read-only", "ghost")
+        before = sandbox.snapshot()
+        for argv in (["sync", "audit"], ["sync", "rules", "apply", "--all"]):
+            result = sandbox.run(argv)
+            self.assertExit(result, 2)
+            self.assertOnStderr("ghost", result)
+        sandbox.assert_unchanged(before)
+
+    def test_t0278_malformed_rule_md(self) -> None:
+        """T-0278: malformed RULE.md exits 2 naming the line and writes nothing."""
+        bad_texts = [
+            "## Broken\n\n- Rule with no Agents line.\n",
+            "## Blank\n\nAgents: tester, hil-tester\n",
+            "## Bad\n\nAgents: Code_Reviewer, tester\n\n- Rule.\n",
+            "## Dup\n\nAgents: tester, tester, hil-tester\n\n- Rule.\n",
+            "## Single\n\nAgents: tester\n\n- Rule.\n",
+        ]
+        for extra in bad_texts:
+            sandbox = self.sandbox()
+            sandbox.append_text(RULE, "\n" + extra)
+            before = sandbox.snapshot()
+            result = sandbox.run(["sync", "rules", "apply", "--all"])
+            self.assertExit(result, 2)
+            self.assertOnStderr("RULE.md:", result)
+            sandbox.assert_unchanged(before)
+
+    def test_t0279_rule_edit_propagates(self) -> None:
+        """T-0279: a rule edit rewrites every member source and mirror."""
+        sandbox = self.sandbox()
+        append_to_block(sandbox, REVIEW_BLOCK, "- Never invent a finding.")
+        tester_before = sandbox.read_text(f"{SOURCE_DIR}/{TEST_AGENT}.md")
+        result = sandbox.run(["sync", "rules", "apply", "--all"])
+        self.assertExit(result, 0)
+        source = sandbox.read_text(f"{SOURCE_DIR}/{SOFTWARE_AGENT}.md")
+        self.assertEqual(
+            source.count("Never invent a finding."), 1, result.describe()
+        )
+        # The section holds both blocks in RULE.md order, the new line in Review.
+        read_only = source.index("Never edit source code")
+        review = source.index("Verify every finding")
+        self.assertLess(read_only, review, result.describe())
+        self.assertLess(review, source.index("Never invent a finding."))
+        self.assertIn(
+            "Never invent a finding.",
+            sandbox.read_text(f"repo/claude/agents/{SOFTWARE_AGENT}.md"),
+        )
+        self.assertIn(
+            "Never invent a finding.",
+            sandbox.read_text(f"repo/codex/agents/{SOFTWARE_AGENT}.toml"),
+        )
+        self.assertEqual(
+            sandbox.read_text(f"{SOURCE_DIR}/{TEST_AGENT}.md"), tester_before
+        )
+        self.assertExit(sandbox.run(["sync", "audit"]), 0)
+
+    def test_t0280_rules_apply_is_idempotent(self) -> None:
+        """T-0280: a second rules apply changes nothing and creates no mirror."""
+        sandbox = self.sandbox()
+        self.assertExit(sandbox.run(["sync", "rules", "apply", "--all"]), 0)
+        before = sandbox.snapshot()
+        second = sandbox.run(["sync", "rules", "apply", "--all"])
+        self.assertExit(second, 0)
+        sandbox.assert_unchanged(before)
+        self.assertFalse(sandbox.exists("repo/claude/agents/build.md"))
+        self.assertFalse(sandbox.exists("repo/codex/agents/plan.toml"))
+
+    def test_t0281_rules_apply_dry_run(self) -> None:
+        """T-0281: rules apply --dry-run prints a diff and writes nothing."""
+        sandbox = self.sandbox()
+        append_to_block(sandbox, REVIEW_BLOCK, "- Never invent a finding.")
+        before = sandbox.snapshot()
+        result = sandbox.run(["sync", "rules", "apply", "--all", "--dry-run"])
+        self.assertExit(result, 0)
+        self.assertOnStdout("Never invent a finding.", result)
+        self.assertOnStdout("a/opencode/agents/", result)
+        sandbox.assert_unchanged(before)
+
+    def test_t0282_rules_apply_arguments_and_tool(self) -> None:
+        """T-0282: selection errors exit 2; --tool narrows only the mirrors."""
+        sandbox = self.sandbox()
+        before = sandbox.snapshot()
+        self.assertExit(sandbox.run(["sync", "rules", "apply"]), 2)
+        self.assertExit(sandbox.run(["sync", "rules", "apply", "nosuchagent"]), 2)
+        self.assertExit(sandbox.run(["sync", "rules", "apply", "--all", "build"]), 2)
+        sandbox.assert_unchanged(before)
+        append_to_block(sandbox, REVIEW_BLOCK, "- Never invent a finding.")
+        codex_before = sandbox.read_text(f"repo/codex/agents/{SOFTWARE_AGENT}.toml")
+        result = sandbox.run(
+            ["sync", "rules", "apply", "--all", "--tool", "claude"]
+        )
+        self.assertExit(result, 0)
+        self.assertIn(
+            "Never invent a finding.",
+            sandbox.read_text(f"repo/claude/agents/{SOFTWARE_AGENT}.md"),
+        )
+        self.assertEqual(
+            sandbox.read_text(f"repo/codex/agents/{SOFTWARE_AGENT}.toml"),
+            codex_before,
+        )
+
+    def test_t0283_section_moved_or_duplicated(self) -> None:
+        """T-0283: a section not last or repeated differs; apply fixes it."""
+        sandbox = self.sandbox()
+        path = "repo/opencode/agents/challenger.md"
+        text = sandbox.read_text(path)
+        marker = f"\n{SHARED_HEADING}\n"
+        index = text.index(marker)
+        section = text[index:]
+        body = text[:index]
+        guardrails = body.index("\n## Guardrails")
+        moved = body[:guardrails] + section + body[guardrails:] + section
+        sandbox.write_text(path, moved)
+        audited = sandbox.run(["sync", "audit"])
+        self.assertExit(audited, 1)
+        self.assertOnStdout("shared rule: section differs", audited)
+        self.assertExit(sandbox.run(["sync", "rules", "apply", "--all"]), 0)
+        self.assertExit(sandbox.run(["sync", "audit"]), 0)
+        fixed = sandbox.read_text(path)
+        self.assertEqual(fixed.split("\n").count(SHARED_HEADING), 1)
+        self.assertIn("## Guardrails", fixed)
+        self.assertLess(fixed.index("## Guardrails"), fixed.index(SHARED_HEADING))
+
+    def test_t0284_setup_dry_run_rewrites(self) -> None:
+        """T-0284: setup.sh rewrites --dry-run before rules apply."""
+        sandbox = self.sandbox()
+        before = sandbox.snapshot()
+        first = sandbox.run(["setup", "--dry-run", "sync", "rules", "apply", "--all"])
+        second = sandbox.run(["setup", "sync", "--dry-run", "rules", "apply", "--all"])
+        self.assertExit(first, 0)
+        self.assertExit(second, 0)
+        self.assertEqual(first.stdout, second.stdout)
+        sandbox.assert_unchanged(before)
+        missing = sandbox.run(["setup", "--dry-run", "sync", "rules"])
+        self.assertExit(missing, 2)
+        plain = sandbox.run(["setup", "sync", "rules", "apply", "--all"])
+        self.assertExit(plain, 0)
+
+    def test_t0285_failed_compose_writes_nothing(self) -> None:
+        """T-0285: a codex body that cannot round-trip aborts before any write."""
+        sandbox = self.sandbox()
+        append_to_block(sandbox, REVIEW_BLOCK, "- Never invent a finding.")
+        path = f"{SOURCE_DIR}/{TEST_AGENT}.md"
+        text = sandbox.read_text(path).replace(
+            f"\n{SHARED_HEADING}\n", '\nTriple: """\n\n' + SHARED_HEADING + "\n"
+        )
+        sandbox.write_text(path, text)
+        before = sandbox.snapshot()
+        result = sandbox.run(["sync", "rules", "apply", "--all"])
+        self.assertExit(result, 2)
+        self.assertOnStderr(f"codex/agents/{TEST_AGENT}.toml", result)
         sandbox.assert_unchanged(before)

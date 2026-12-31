@@ -15,6 +15,7 @@ described in `README.md` at the repo root.
 | — | [requirements/flows.md](requirements/flows.md) | final |
 | — | [requirements/features/custom-llm.md](requirements/features/custom-llm.md) | final |
 | — | [requirements/features/host-profile-overrides.md](requirements/features/host-profile-overrides.md) | final |
+| — | [requirements/features/agent-rules.md](requirements/features/agent-rules.md) | designed, pending build |
 | — | [architecture/overview.md](architecture/overview.md) | final |
 | MOD-0001 | [architecture/modules/harness.md](architecture/modules/harness.md) | final |
 | MOD-0002 | [architecture/modules/fakes.md](architecture/modules/fakes.md) | final |
@@ -31,6 +32,7 @@ described in `README.md` at the repo root.
 | ADR-0007 | [architecture/decisions/ADR-0007-custom-overlay.md](architecture/decisions/ADR-0007-custom-overlay.md) | final |
 | ADR-0008 | [architecture/decisions/ADR-0008-overlay-host-profiles.md](architecture/decisions/ADR-0008-overlay-host-profiles.md) | accepted, pending build |
 | ADR-0009 | [architecture/decisions/ADR-0009-host-profile-overrides.md](architecture/decisions/ADR-0009-host-profile-overrides.md) | final |
+| ADR-0010 | [architecture/decisions/ADR-0010-shared-agent-rules.md](architecture/decisions/ADR-0010-shared-agent-rules.md) | designed, pending build |
 | IF-0001 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0005 | [contracts/cli.md](contracts/cli.md) | final |
 | IF-0006 | [contracts/cli.md](contracts/cli.md) | final |
@@ -104,6 +106,17 @@ credential-shaped literals in arrays and tables. Spec in
 [requirements/features/host-profile-overrides.md](requirements/features/host-profile-overrides.md),
 requirements REQ-HOV-001…011, contract IF-0002b, decision ADR-0009, cases
 T-0253…T-0272.
+
+## Feature addition — shared agent rules (`RULE.md`)
+
+`RULE.md` at the repo root holds named blocks, each an `Agents:` list and a rule
+text shared by those agents. Every agent body ends with a `## Shared rules`
+section holding the blocks that name it. `setup.sh sync rules apply` writes that
+section from `RULE.md` and propagates the body to the mirrors; `setup.sh sync
+audit` fails when a source or mirror is missing the section or differs. Spec in
+[requirements/features/agent-rules.md](requirements/features/agent-rules.md),
+requirements REQ-RULE-001…006, contract IF-0003a, decision ADR-0010, cases
+T-0273…T-0285.
 
 ## Open questions
 

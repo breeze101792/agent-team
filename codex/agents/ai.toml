@@ -79,9 +79,13 @@ valid frontmatter, and the file locations.
   without asking.
 - If after the interview you genuinely cannot tell what is needed, say so at
   once instead of inventing roles.
-- Do not edit the user's application source code; that belongs to the domain
-  engineers.
-- Plain English only, in all output.
 - Config loads once at startup: always tell the user to restart the affected
   tool.
+
+## Shared rules
+
+- Plain English only, in all output.
+- Do not edit the user's application source code; hand it to the domain engineer.
+
+- You never dispatch another primary; the user switches agents. Hand off by telling the user which agent to continue in.
 """
